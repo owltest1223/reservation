@@ -250,8 +250,7 @@ function storeSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 function storeRemove(k) { try { localStorage.removeItem(k); } catch (e) {} }
 var token = storeGet(TOKEN_KEY) || '';
 var owner = null, pets = [], vets = [], menus = [];
-// 獣医師の表示順（固定）。スタッフボードの VET_ORDER と同じ並び。
-var VET_ORDER = ['松原', '佐々木', '佐藤', '成瀬', '池田', '五十嵐', '明渡', '蓮見', '原田'];
+// 獣医師の表示順はサーバーから返る順（vets シートの行順）そのまま。クライアント側では並べ替えない。
 var sel = { petId: '', prov: null, visit: '', nom: null, vetId: '', menu: '', date: '', time: '' };
 var calYear, calMonth;
 // ゲストモード（診察券なし・完全な初診）。トークンは持たず、飼い主名＋電話番号＋
@@ -444,14 +443,8 @@ function pickNom(yes) {
 }
 function renderVets() {
   var w = document.getElementById('vetChips'); w.innerHTML = '';
-  // 獣医師の表示順（固定）：松原・佐々木・佐藤・成瀬・池田・五十嵐・明渡・蓮見・原田。
-  // サーバーから返る順に引きずられないよう、クライアント側で名前順に並べ替える（スタッフボードと同じ並び）。
-  var ordered = vets.slice().sort(function (a, b) {
-    var ia = VET_ORDER.indexOf(a.vet_name); if (ia < 0) ia = 999;
-    var ib = VET_ORDER.indexOf(b.vet_name); if (ib < 0) ib = 999;
-    return ia - ib;
-  });
-  ordered.forEach(function (v) {
+  // 表示順はサーバーから返る順（vets シートの行順）そのまま。
+  vets.forEach(function (v) {
     var b = document.createElement('button');
     b.className = 'chip'; b.textContent = v.vet_name + '先生';
     b.onclick = function () {
@@ -661,7 +654,7 @@ function submitGuestBooking() {
 if (token) { loadOwner(); }
 initCal();
 </script>
-<!-- ビルド 2026-12-09 03:16：修正したらこの日時と下の表示を更新する -->
-<p style="text-align:center;font-size:11px;color:#888;margin:4px 0 0">ビルド 2026-12-09 03:16</p>
+<!-- ビルド 2026-12-09 03:28：修正したらこの日時と下の表示を更新する -->
+<p style="text-align:center;font-size:11px;color:#888;margin:4px 0 0">ビルド 2026-12-09 03:28</p>
 </body>
 </html>
