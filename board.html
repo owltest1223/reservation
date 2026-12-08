@@ -112,6 +112,11 @@
   .badge { display: inline-block; font-size: 9px; line-height: 1; border-radius: 3px; padding: 2px 3px;
     margin-left: 3px; vertical-align: 1px; background: var(--navy); color: #fff; }
   .badge.prov { background: #b45309; }
+  .badge.guest { background: #6d4c41; }
+  .copybtn { border: 1px solid var(--line); background: #fff; border-radius: 5px; padding: 2px 9px;
+    font-size: 12px; cursor: pointer; margin-left: 6px; }
+  .copybtn:hover { border-color: var(--navy); }
+  .copyfb { font-size: 12px; color: var(--green, #1e7d32); margin-left: 6px; }
   #nowLine { position: absolute; left: 0; right: 0; border-top: 2px solid var(--now); z-index: 14; pointer-events: none; }
   .panel { background: #fff; border: 1px solid var(--line-soft); border-radius: 8px; padding: 14px; max-width: 860px; }
   .panel h2 { font-size: 15px; color: var(--navy); margin: 0 0 10px; }
@@ -332,7 +337,7 @@ function apiCall_(fn, args, onOk, onErr) {
     .then(function (r) { onOk(r); })
     .catch(function () { onErr(); });
 }
-var BOARD_BUILD = '2026-12-09 02:53'; // ファイルを修正したらこの日時を更新する。設定タブに画面／サーバーのビルド日時を表示する。
+var BOARD_BUILD = '2026-12-09 03:16'; // ファイルを修正したらこの日時を更新する。設定タブに画面／サーバーのビルド日時を表示する。
 var KEY = '';
 var config = null;
 var board = null;
@@ -809,7 +814,52 @@ function onMenuPick() {
 }
 
 /* ---------- 新規予約／ブロック ---------- */
+// 診察券番号から引いたペット選択肢と、選択中の pet_id（手入力に変えたらクリアする）。
+// createPetCardNo は照会したときの番号。番号欄を書き換えたら pet_id は使わない。
+var createPetOptions = [];
+var createPetId = '';
+var createPetCardNo = '';
+function setPetOptions(pets) {
+  createPetOptions = pets || [];
+  var dl = $('f_pet_list');
+  if (!dl) return;
+  dl.innerHTML = createPetOptions.map(function (p) {
+    var sub = [p.species || '', p.provisional ? '仮登録・要確認' : ''].filter(Boolean).join(' / ');
+    return '<option value="' + esc(p.pet_name) + '">' + esc(sub) + '</option>';
+  }).join('');
+}
+function onPetNameInput() {
+  var name = $('f_pet').value;
+  var hit = createPetOptions.find(function (p) { return p.pet_name === name; });
+  createPetId = hit ? hit.pet_id : '';
+}
+// 診察券番号欄からフォーカスが外れたら飼い主・ペットを照会する。
+// 飼い主名は、スタッフが既に入力している場合は上書きしない（消さない）。
+function lookupOwnerByCard() {
+  var card = $('f_card').value.trim();
+  var msgEl = $('cardLookupMsg');
+  createPetId = '';
+  createPetCardNo = '';
+  if (!card) { if (msgEl) msgEl.textContent = ''; setPetOptions([]); return; }
+  run('getOwnerInfoForStaff', { key: KEY, card_no: card }, function (r) {
+    if (!r.found) {
+      if (msgEl) msgEl.textContent = '診察券番号「' + card + '」の飼い主は見つかりませんでした。';
+      setPetOptions([]);
+      return;
+    }
+    createPetCardNo = card;
+    if (!$('f_owner').value.trim()) $('f_owner').value = r.owner_name || '';
+    if (msgEl) msgEl.textContent = '飼い主：' + (r.owner_name || '') + ' さま／登録ペット ' +
+      (r.pets || []).length + ' 件（ペット名欄で選択できます）';
+    setPetOptions(r.pets || []);
+  }, function (r) {
+    if (msgEl) msgEl.textContent = (r && r.error) || '飼い主情報を取得できませんでした';
+  });
+}
 function openCreate(vetId, date, time) {
+  createPetOptions = [];
+  createPetId = '';
+  createPetCardNo = '';
   var html = '<h2>新規予約 / ブロック</h2>' +
     '<div class="f-grid">' +
     '<div><label class="f">種別</label><select id="f_kind"><option>通常予約</option><option>ブロック</option></select></div>' +
@@ -818,11 +868,12 @@ function openCreate(vetId, date, time) {
     '<div><label class="f">所要時間</label><select id="f_dur">' + durOptions(30) + '</select></div>' +
     '<div><label class="f">メニュー</label><select id="f_menu" onchange="onMenuPick()">' + menuOptions('一般診療') + '</select></div>' +
     '<div><label class="f">初診/再診</label><select id="f_visit"><option value="">—</option><option>初診</option><option>再診</option></select></div>' +
-    '<div><label class="f">診察券番号</label><input type="text" id="f_card" placeholder="空欄可"></div>' +
+    '<div><label class="f">診察券番号</label><input type="text" id="f_card" placeholder="空欄可" onblur="lookupOwnerByCard()"></div>' +
     '<div><label class="f">飼い主名（番号不明時）</label><input type="text" id="f_owner"></div>' +
-    '<div><label class="f">ペット名</label><input type="text" id="f_pet"></div>' +
+    '<div><label class="f">ペット名</label><input type="text" id="f_pet" list="f_pet_list" oninput="onPetNameInput()"><datalist id="f_pet_list"></datalist></div>' +
     '<div><label class="f">動物種（仮登録時）</label><input type="text" id="f_species" placeholder="例：猫"></div>' +
     '</div>' +
+    '<p class="note" id="cardLookupMsg" style="margin:6px 0 0"></p>' +
     '<label style="font-size:13px;display:block;margin-top:8px"><input type="checkbox" id="f_nom"> 指名あり</label>' +
     '<label style="font-size:13px;display:block;margin-top:4px"><input type="checkbox" id="f_prov"> 新しいペットとして仮登録する（診察券番号とペット名が必要）</label>' +
     '<label class="f" style="margin-top:10px">担当獣医師（複数選択可）</label>' + vetChecksHtml([vetId]) +
@@ -904,7 +955,9 @@ function submitCreate(confirm) {
       createErr(r.error || '仮登録に失敗しました');
     });
   } else {
-    doCreate('');
+    // ペット選択肢から選んだ場合は pet_id 付きで送る。
+    // 照会後に診察券番号を書き換えていたら、その pet_id は使わない。
+    doCreate($('f_card').value.trim() === createPetCardNo ? createPetId : '');
   }
 }
 
@@ -913,13 +966,53 @@ function endTimeOf(r) {
   var s = minOf(r.start_time);
   return s === null ? '' : fmtMin(s + (Number(r.units) || 1) * 15);
 }
+/* 診察券番号をクリップボードへコピーする。navigator.clipboard が使えない環境
+   （GAS の iframe 等）では textarea＋execCommand('copy') にフォールバックする。 */
+function copyCardNo(btn) {
+  var num = btn.getAttribute('data-card') || '';
+  if (!num) return;
+  var wrap = btn.parentNode;
+  var fb = wrap ? wrap.querySelector('.copyfb') : null;
+  var done = function (ok) {
+    if (fb) {
+      fb.textContent = ok ? 'コピーしました' : 'コピーできませんでした';
+      setTimeout(function () { fb.textContent = ''; }, 2000);
+    }
+  };
+  var fallback = function () {
+    var ta = document.createElement('textarea');
+    ta.value = num;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.focus(); ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    done(ok);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(num).then(function () { done(true); }, fallback);
+  } else {
+    fallback();
+  }
+}
 function openDetail(r) {
   var vets = (r.vet_ids || []).map(function (id) { return id === 'OTHER' ? 'その他' : vetName(id); }).join('、');
+  // 診察券番号はワンクリックコピー付きで独立行にする。番号が無い予約
+  // （電話予約の未突合・ゲスト予約）は「番号なし」と表示し、コピーは出さない。
+  var cardLine = r.card_no
+    ? '<b>診察券番号</b>：<span>' + esc(r.card_no) +
+      '<button type="button" class="copybtn" data-card="' + esc(r.card_no) + '" onclick="copyCardNo(this)">コピー</button>' +
+      '<span class="copyfb"></span></span><br>'
+    : '<b>診察券番号</b>：番号なし<br>';
   var html = '<h2>' + (r.kind === 'ブロック' ? 'ブロック詳細' : '予約詳細') + '</h2>' +
     '<div class="kv">' +
     '<b>日時</b>：' + jpDate(r.date) + ' ' + esc(r.start_time) + '〜' + endTimeOf(r) + '（' + (Number(r.units) || 1) * 15 + '分）<br>' +
     '<b>担当</b>：' + esc(vets || '—') + (r.nominated ? '（指名）' : '') + '<br>' +
-    '<b>飼い主</b>：' + esc(r.owner_name || '—') + 'さま（診察券番号：' + esc(r.card_no || '不明') + '）<br>' +
+    '<b>飼い主</b>：' + esc(r.owner_name || '—') + 'さま' + (r.guest ? ' <span class="badge guest">診察券なし（初診）</span>' : '') + '<br>' +
+    cardLine +
+    (r.phone ? '<b>電話番号</b>：' + esc(r.phone) + '<br>' : '') +
     '<b>ペット</b>：' + esc(r.pet_name || '—') + (r.provisional ? ' <span class="badge prov">新規ペット・要確認</span>' : '') + '<br>' +
     '<b>内容</b>：' + esc([r.visit_type, r.menu].filter(Boolean).join(' / ') || '—') + '<br>' +
     '<b>症状</b>：' + esc(r.symptom || '—') + '<br>' +
