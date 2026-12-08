@@ -99,13 +99,39 @@
     <label class="f">電話番号の下4桁</label>
     <input type="tel" id="last4" inputmode="numeric" maxlength="4" placeholder="例：1234" autocomplete="off">
     <button class="btn" id="authBtn" onclick="doAuth()">確認する</button>
-    <p class="small">診察券をお持ちでない方は、お電話でご予約ください。</p>
+    <button class="btn sub" onclick="enterGuest()">初めての方・診察券をお持ちでない方はこちら</button>
+    <p class="small">診察券をお持ちでない方は、上のボタンから初診のご予約ができます。</p>
   </section>
 
   <div id="bookFlow" class="hidden">
     <p class="hint" id="ownerLine"></p>
 
-    <section class="card">
+    <section class="card hidden" id="guestCard">
+      <h2><span class="step">!</span>初めての方の情報</h2>
+      <p class="hint">診察券をお持ちでない方の初診予約です。当日は受付でお名前とお電話番号をお伝えください（診察券のQR受付は使えません）。</p>
+      <label class="f">飼い主さまのお名前（必須）</label>
+      <input type="text" id="g_owner" placeholder="例：山田 花子" autocomplete="name" oninput="updateConfirm()">
+      <label class="f">お電話番号（必須）</label>
+      <input type="tel" id="g_phone" placeholder="例：090-1234-5678" autocomplete="tel" oninput="updateConfirm()">
+      <label class="f">ペットの名前（必須）</label>
+      <input type="text" id="g_pname" placeholder="例：モモ" oninput="updateConfirm()">
+      <label class="f">動物種（必須）</label>
+      <select id="g_species" onchange="updateConfirm()">
+        <option value="">選んでください</option>
+        <option>犬</option><option>猫</option><option>うさぎ</option><option>鳥</option>
+        <option>ハムスター</option><option>フェレット</option><option>カメ</option>
+        <option>ヘビ</option><option>トカゲ</option><option>その他</option>
+      </select>
+      <label class="f">品種</label>
+      <input type="text" id="g_breed" placeholder="例：チワワ" oninput="updateConfirm()">
+      <label class="f">生年月日</label>
+      <input type="date" id="g_birth">
+      <label class="f">性別</label>
+      <select id="g_sex"><option value="">不明</option><option>オス</option><option>メス</option></select>
+      <button class="btn sub" onclick="exitGuest()">← 診察券をお持ちの方はこちら</button>
+    </section>
+
+    <section class="card" id="petCard">
       <h2><span class="step">1</span>ペットを選ぶ</h2>
       <div class="chips" id="petChips"></div>
       <button class="btn sub" onclick="toggleProv(true)">＋ 新しいペットを追加（仮登録）</button>
@@ -133,7 +159,7 @@
       </div>
     </section>
 
-    <section class="card">
+    <section class="card" id="visitCard">
       <h2><span class="step">2</span>初診・再診</h2>
       <div class="chips" id="visitChips">
         <button class="chip" data-v="初診" onclick="pickVisit(this)">初診</button>
@@ -180,7 +206,7 @@
       <textarea id="symptom" placeholder="例：昨日から食欲がありません"></textarea>
       <div class="kv" id="confirmBox">ペット・内容・日時を選ぶと、ここに確認内容が出ます。</div>
       <button class="btn" id="submitBtn" disabled onclick="submitBooking()">この内容で予約する</button>
-      <p class="small">予約の変更・キャンセルはお電話でお願いします。当日は診察券のQRを受付でお見せください。</p>
+      <p class="small" id="qrNote">予約の変更・キャンセルはお電話でお願いします。当日は診察券のQRを受付でお見せください。</p>
     </section>
   </div>
 
@@ -189,7 +215,7 @@
       <div class="big">✅</div>
       <h2>予約が完了しました</h2>
       <div class="kv" id="doneBox"></div>
-      <p class="small">当日は診察券のQRを受付でお見せください。変更・キャンセルはお電話でお願いします。</p>
+      <p class="small" id="doneNote">当日は診察券のQRを受付でお見せください。変更・キャンセルはお電話でお願いします。</p>
       <button class="btn sub" onclick="location.reload()">続けて予約する</button>
     </div>
   </section>
@@ -228,6 +254,9 @@ var owner = null, pets = [], vets = [], menus = [];
 var VET_ORDER = ['松原', '佐々木', '佐藤', '成瀬', '池田', '五十嵐', '明渡', '蓮見', '原田'];
 var sel = { petId: '', prov: null, visit: '', nom: null, vetId: '', menu: '', date: '', time: '' };
 var calYear, calMonth;
+// ゲストモード（診察券なし・完全な初診）。トークンは持たず、飼い主名＋電話番号＋
+// ペット情報で予約する。初診は固定で、予約は createGuestReservation に送る。
+var guestMode = false;
 
 function msg(t, ok) { var m = document.getElementById('msg'); m.textContent = t || ''; m.className = ok ? 'ok' : ''; }
 function run(fn, args, ok, fail) {
@@ -309,6 +338,65 @@ function doLogout() {
   document.getElementById('authCard').classList.remove('hidden');
   msg('ログアウトしました。別の診察券で予約する場合は、診察券番号と電話番号の下4桁を入れてください。', true);
   window.scrollTo(0, 0);
+}
+
+// ゲストモードに入る：本人確認カードを隠し、ゲスト情報カード＋通常フローを見せる。
+// ペット選択（ステップ1）と初診・再診（ステップ2）はゲスト情報に置き換える。
+function enterGuest() {
+  guestMode = true;
+  sel.visit = '初診'; // ゲストは完全な初診で固定
+  document.getElementById('authCard').classList.add('hidden');
+  document.getElementById('bookFlow').classList.remove('hidden');
+  document.getElementById('guestCard').classList.remove('hidden');
+  document.getElementById('petCard').classList.add('hidden');
+  document.getElementById('visitCard').classList.add('hidden');
+  document.getElementById('ownerLine').textContent = '初めての方（診察券なし）の初診予約です。';
+  document.getElementById('qrNote').textContent = '予約の変更・キャンセルはお電話でお願いします。当日は受付でお名前とお電話番号をお伝えください（診察券のQR受付は使えません）。';
+  document.getElementById('doneNote').textContent = '当日は受付でお名前とお電話番号をお伝えください（診察券のQR受付は使えません）。変更・キャンセルはお電話でお願いします。';
+  msg('');
+  run('getOwnerAvailability', { guest: true }, function (a) {
+    vets = a.vets || []; menus = a.owner_menus || ['ワクチン', '一般診療', '一般診療複数頭'];
+    renderVets(); renderMenus();
+  });
+  updateConfirm();
+  window.scrollTo(0, 0);
+}
+// ゲストモードをやめて本人確認画面に戻る。
+function exitGuest() {
+  guestMode = false;
+  sel = { petId: '', prov: null, visit: '', nom: null, vetId: '', menu: '', date: '', time: '' };
+  document.getElementById('bookFlow').classList.add('hidden');
+  document.getElementById('guestCard').classList.add('hidden');
+  document.getElementById('authCard').classList.remove('hidden');
+  msg('');
+  window.scrollTo(0, 0);
+}
+// ゲスト入力の現在値（必須チェック用に数字だけの電話番号も返す）
+function guestInfo() {
+  var phone = document.getElementById('g_phone').value.trim();
+  return {
+    owner_name: document.getElementById('g_owner').value.trim(),
+    phone: phone,
+    phoneDigits: phone.replace(/[０-９]/g, function (c) {
+      return String.fromCharCode(c.charCodeAt(0) - 0xFEE0);
+    }).replace(/\D/g, ''),
+    pet_name: document.getElementById('g_pname').value.trim(),
+    species: document.getElementById('g_species').value,
+    breed: document.getElementById('g_breed').value.trim(),
+    birth_date: document.getElementById('g_birth').value,
+    sex: document.getElementById('g_sex').value
+  };
+}
+function guestValid() {
+  var g = guestInfo();
+  if (!g.owner_name || !g.pet_name || !g.species) return false;
+  if (!/^[0-9０-９\-−ー\s]+$/.test(g.phone)) return false;
+  return g.phoneDigits.length === 10 || g.phoneDigits.length === 11;
+}
+function guestPetLabel() {
+  var g = guestInfo();
+  if (!g.pet_name) return '';
+  return g.pet_name + (g.species ? '（' + g.species + '）' : '');
 }
 
 function renderPets() {
@@ -437,7 +525,9 @@ function reloadSlots() {
   document.getElementById('slotDateLabel').textContent = jpDate(sel.date) + ' の空き状況';
   grid.innerHTML = '<div class="slot-loading"><span class="spinner"></span>空き状況を読み込んでいます…</div>';
   wrap.classList.remove('hidden');
-  run('getOwnerAvailability', { token: token, vet_id: sel.vetId || '', date: sel.date, menu: sel.menu }, function (r) {
+  var availArgs = { vet_id: sel.vetId || '', date: sel.date, menu: sel.menu };
+  if (guestMode) availArgs.guest = true; else availArgs.token = token;
+  run('getOwnerAvailability', availArgs, function (r) {
     if (seq !== slotReqSeq) return; // 別の日付・条件で取得し直し済みなら古い応答は捨てる
     var avail = r.availability || {};
     var ids = Object.keys(avail);
@@ -486,6 +576,7 @@ function reloadSlots() {
 }
 
 function petLabel() {
+  if (guestMode) return guestPetLabel();
   if (sel.prov) return sel.prov.pet_name + '（仮登録・要確認）';
   var p = pets.find(function (x) { return x.pet_id === sel.petId; });
   return p ? p.pet_name + (p.species ? '（' + p.species + '）' : '') : '';
@@ -497,18 +588,24 @@ function vetLabel() {
 }
 function updateConfirm() {
   var menuLabel = { 'ワクチン': 'ワクチン', '一般診療': '一般診療', '一般診療複数頭': '一般診療 複数頭（〜2頭）' }[sel.menu] || sel.menu;
-  var lines = [
+  var lines = [];
+  if (guestMode) {
+    var g = guestInfo();
+    lines.push('飼い主：' + (g.owner_name || '—') + ' さま（電話：' + (g.phone || '—') + '）');
+  }
+  lines.push(
     'ペット：' + (petLabel() || '—'),
     '初診・再診：' + (sel.visit || '—'),
     '獣医師：' + (vetLabel() || '—'),
     '診察内容：' + (menuLabel || '—'),
     '日時：' + (sel.date ? jpDate(sel.date) + ' ' + (sel.time || '') : '—')
-  ];
+  );
   document.getElementById('confirmBox').innerHTML = lines.join('<br>');
-  var ready = sel.petId || sel.prov;
+  var ready = guestMode ? guestValid() : (sel.petId || sel.prov);
   document.getElementById('submitBtn').disabled = !(ready && sel.visit && sel.nom !== null && (sel.nom === false || sel.vetId) && sel.menu && sel.date && sel.time);
 }
 function submitBooking() {
+  if (guestMode) { submitGuestBooking(); return; }
   var body = { token: token, pet_id: sel.petId || '', vet_id: sel.vetId || '',
     date: sel.date, start_time: sel.time, menu: sel.menu,
     visit_type: sel.visit, nominated: sel.nom === true,
@@ -532,10 +629,39 @@ function submitBooking() {
   });
 }
 
+// ゲスト予約の送信。初診はサーバー側で固定される（ここでは送らない）。
+function submitGuestBooking() {
+  if (!guestValid()) { msg('お名前・お電話番号・ペットの名前と種類を入れてください（電話番号は数字とハイフンで10〜11桁）。'); return; }
+  var g = guestInfo();
+  var body = { owner_name: g.owner_name, phone: g.phone,
+    pet_name: g.pet_name, species: g.species, breed: g.breed,
+    birth_date: g.birth_date, sex: g.sex,
+    vet_id: sel.vetId || '', date: sel.date, start_time: sel.time, menu: sel.menu,
+    nominated: sel.nom === true,
+    symptom: document.getElementById('symptom').value.trim() };
+  document.getElementById('submitBtn').disabled = true;
+  run('createGuestReservation', body, function (r) {
+    document.getElementById('bookFlow').classList.add('hidden');
+    document.getElementById('doneCard').classList.remove('hidden');
+    document.getElementById('doneBox').innerHTML = [
+      '飼い主：' + g.owner_name + ' さま（電話：' + g.phone + '）',
+      'ペット：' + petLabel(),
+      '初診・再診：初診',
+      '獣医師：' + vetLabel(),
+      '診察内容：' + sel.menu,
+      '日時：' + jpDate(sel.date) + ' ' + sel.time + '〜'
+    ].join('<br>');
+    msg('', true);
+    window.scrollTo(0, 0);
+  }, function (e) {
+    msg(e); document.getElementById('submitBtn').disabled = false; reloadSlots();
+  });
+}
+
 if (token) { loadOwner(); }
 initCal();
 </script>
-<!-- ビルド 2026-12-09 02:53：修正したらこの日時と下の表示を更新する -->
-<p style="text-align:center;font-size:11px;color:#888;margin:4px 0 0">ビルド 2026-12-09 02:53</p>
+<!-- ビルド 2026-12-09 03:16：修正したらこの日時と下の表示を更新する -->
+<p style="text-align:center;font-size:11px;color:#888;margin:4px 0 0">ビルド 2026-12-09 03:16</p>
 </body>
 </html>
