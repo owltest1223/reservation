@@ -208,7 +208,7 @@
     <div class="panel" style="margin-bottom:12px">
       <h2>予約検索</h2>
       <div class="f-grid">
-        <div><label class="f">診察券番号（部分一致）</label><input type="text" id="q_card"></div>
+        <div><label class="f">カルテ番号（部分一致）</label><input type="text" id="q_card"></div>
         <div><label class="f">飼い主名（部分一致）</label><input type="text" id="q_owner"></div>
         <div><label class="f">ペット名（部分一致）</label><input type="text" id="q_pet"></div>
         <div><label class="f">期間</label>
@@ -305,6 +305,22 @@
       </div>
       <p class="note">所要時間は15〜120分（15分刻み）。飼い主向けメニューは、所要時間15分のものは15分刻み、それ以外は30分刻みの開始時刻になります（メニュー名を変えても所要時間で判定します）。スタッフの新規予約フォームでは、メニューを選ぶと所要時間が自動で入ります。</p>
     </div>
+    <div class="panel" style="margin:12px 0">
+      <h2>Ahmics CSV 手動取り込み</h2>
+      <p class="note">Ahmicsから出力した全件CSVを手動で取り込みます。まず「プレビュー」で件数を確認してから取り込んでください（プレビューでは何も書き込みません）。取り込みキー（IMPORT_KEY）を設定している場合は、取り込みキーも入力してください。</p>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <input type="file" id="imp_file" accept=".csv" onchange="onImportFileChange()">
+        <input type="password" id="imp_key" placeholder="取り込みキー（設定時のみ）" style="width:230px" autocomplete="off">
+      </div>
+      <p class="note" id="imp_warn" style="color:#b3261e"></p>
+      <div class="btnrow">
+        <button class="btn sub" onclick="previewImport()">プレビュー（件数確認）</button>
+        <button class="btn" id="imp_run_btn" onclick="runImport(false)" disabled>取り込む</button>
+        <button class="btn danger hidden" id="imp_force_btn" onclick="runImport(true)">件数の減少を承知で取り込む</button>
+      </div>
+      <div id="imp_result" style="font-size:13px;margin-top:8px;line-height:1.7"></div>
+      <p class="note">飼い主・ペットの件数が前回取り込み時の9割未満に減っている場合は、安全のため自動で止まります（夜間の自動取り込みと同じ基準）。ファイルが大きいと、プレビュー・取り込みに時間がかかることがあります。</p>
+    </div>
     <div class="panel">
       <h2>バージョン</h2>
       <p class="note" id="buildInfo">画面：— ／ サーバー：—</p>
@@ -337,7 +353,7 @@ function apiCall_(fn, args, onOk, onErr) {
     .then(function (r) { onOk(r); })
     .catch(function () { onErr(); });
 }
-var BOARD_BUILD = '2026-12-09 03:28'; // ファイルを修正したらこの日時を更新する。設定タブに画面／サーバーのビルド日時を表示する。
+var BOARD_BUILD = '2026-12-09 03:44'; // ファイルを修正したらこの日時を更新する。設定タブに画面／サーバーのビルド日時を表示する。
 var KEY = '';
 var config = null;
 var board = null;
@@ -829,15 +845,20 @@ function onPetNameInput() {
 }
 // 診察券番号欄からフォーカスが外れたら飼い主・ペットを照会する。
 // 飼い主名は、スタッフが既に入力している場合は上書きしない（消さない）。
+// 照会中は欄の近くに「照会中…」を出し、成功・失敗のどちらでも必ず消す
+// （結果のフィードバック文に置き換わる）。照会後に番号を書き換えていたら
+// 古い照会結果は表示しない。
 function lookupOwnerByCard() {
   var card = $('f_card').value.trim();
   var msgEl = $('cardLookupMsg');
   createPetId = '';
   createPetCardNo = '';
   if (!card) { if (msgEl) msgEl.textContent = ''; setPetOptions([]); return; }
+  if (msgEl) msgEl.textContent = '照会中…';
   run('getOwnerInfoForStaff', { key: KEY, card_no: card }, function (r) {
+    var fc = $('f_card'); if (!fc || fc.value.trim() !== card) return; // 照会後に番号が書き換わっていたら（モーダルを閉じていたら）破棄
     if (!r.found) {
-      if (msgEl) msgEl.textContent = '診察券番号「' + card + '」の飼い主は見つかりませんでした。';
+      if (msgEl) msgEl.textContent = 'カルテ番号「' + card + '」の飼い主は見つかりませんでした。';
       setPetOptions([]);
       return;
     }
@@ -847,6 +868,7 @@ function lookupOwnerByCard() {
       (r.pets || []).length + ' 件（ペット名欄で選択できます）';
     setPetOptions(r.pets || []);
   }, function (r) {
+    var fc = $('f_card'); if (!fc || fc.value.trim() !== card) return; // 照会後に番号が書き換わっていたら（モーダルを閉じていたら）破棄
     if (msgEl) msgEl.textContent = (r && r.error) || '飼い主情報を取得できませんでした';
   });
 }
@@ -862,14 +884,14 @@ function openCreate(vetId, date, time) {
     '<div><label class="f">所要時間</label><select id="f_dur">' + durOptions(30) + '</select></div>' +
     '<div><label class="f">メニュー</label><select id="f_menu" onchange="onMenuPick()">' + menuOptions('一般診療') + '</select></div>' +
     '<div><label class="f">初診/再診</label><select id="f_visit"><option value="">—</option><option>初診</option><option>再診</option></select></div>' +
-    '<div><label class="f">診察券番号</label><input type="text" id="f_card" placeholder="空欄可" onblur="lookupOwnerByCard()"></div>' +
+    '<div><label class="f">カルテ番号</label><input type="text" id="f_card" placeholder="空欄可" onblur="lookupOwnerByCard()"></div>' +
     '<div><label class="f">飼い主名（番号不明時）</label><input type="text" id="f_owner"></div>' +
     '<div><label class="f">ペット名</label><input type="text" id="f_pet" list="f_pet_list" oninput="onPetNameInput()"><datalist id="f_pet_list"></datalist></div>' +
     '<div><label class="f">動物種（仮登録時）</label><input type="text" id="f_species" placeholder="例：猫"></div>' +
     '</div>' +
     '<p class="note" id="cardLookupMsg" style="margin:6px 0 0"></p>' +
     '<label style="font-size:13px;display:block;margin-top:8px"><input type="checkbox" id="f_nom"> 指名あり</label>' +
-    '<label style="font-size:13px;display:block;margin-top:4px"><input type="checkbox" id="f_prov"> 新しいペットとして仮登録する（診察券番号とペット名が必要）</label>' +
+    '<label style="font-size:13px;display:block;margin-top:4px"><input type="checkbox" id="f_prov"> 新しいペットとして仮登録する（カルテ番号とペット名が必要）</label>' +
     '<label class="f" style="margin-top:10px">担当獣医師（複数選択可）</label>' + vetChecksHtml([vetId]) +
     '<label class="f" style="margin-top:10px">症状</label><textarea id="f_symptom"></textarea>' +
     '<label class="f">院内メモ</label><textarea id="f_memo"></textarea>' +
@@ -938,7 +960,7 @@ function submitCreate(confirm) {
   if ($('f_prov').checked) {
     if (!body.card_no || !body.pet_name) {
       btn.disabled = false;
-      createErr('仮登録には診察券番号とペット名が必要です');
+      createErr('仮登録にはカルテ番号とペット名が必要です');
       return;
     }
     run('createProvisionalPet', { key: KEY, card_no: body.card_no, pet_name: body.pet_name,
@@ -996,10 +1018,10 @@ function openDetail(r) {
   // 診察券番号はワンクリックコピー付きで独立行にする。番号が無い予約
   // （電話予約の未突合・ゲスト予約）は「番号なし」と表示し、コピーは出さない。
   var cardLine = r.card_no
-    ? '<b>診察券番号</b>：<span>' + esc(r.card_no) +
+    ? '<b>カルテ番号</b>：<span>' + esc(r.card_no) +
       '<button type="button" class="copybtn" data-card="' + esc(r.card_no) + '" onclick="copyCardNo(this)">コピー</button>' +
       '<span class="copyfb"></span></span><br>'
-    : '<b>診察券番号</b>：番号なし<br>';
+    : '<b>カルテ番号</b>：番号なし<br>';
   var html = '<h2>' + (r.kind === 'ブロック' ? 'ブロック詳細' : '予約詳細') + '</h2>' +
     '<div class="kv">' +
     '<b>日時</b>：' + jpDate(r.date) + ' ' + esc(r.start_time) + '〜' + endTimeOf(r) + '（' + (Number(r.units) || 1) * 15 + '分）<br>' +
@@ -1299,6 +1321,93 @@ function saveMenus() {
     if (config) { config.owner_menus = r.owner_menus; config.staff_menus = r.staff_menus; }
     $('m_msg').textContent = '保存しました';
     setMsg('予約メニューを保存しました', 'ok');
+  });
+}
+
+/* ---------- Ahmics 手動取り込み ---------- */
+// 流れは「ファイル選択 → プレビュー（ドライランで件数確認）→ 取り込む」の
+// 2段階で、プレビューを経ないと「取り込む」は押せない。
+// CSV は FileReader で base64 化し、サーバーの csvBase64 経路（cp932デコード）で送る。
+// 取り込みキーは都度入力させ、保存しない（この変数と入力欄の中だけに保持する）。
+var impBase64 = '';
+var impPreviewed = false;
+var impWarned = false;
+function onImportFileChange() {
+  impBase64 = '';
+  impPreviewed = false;
+  impWarned = false;
+  $('imp_run_btn').disabled = true;
+  $('imp_force_btn').classList.add('hidden');
+  $('imp_result').textContent = '';
+  var f = $('imp_file').files[0];
+  var w = $('imp_warn');
+  if (f && f.size > 3 * 1024 * 1024) {
+    w.textContent = 'ファイルサイズが大きい（' + (f.size / 1024 / 1024).toFixed(1) +
+      'MB）ため、プレビュー・取り込みに時間がかかったり、失敗したりする場合があります。';
+  } else {
+    w.textContent = '';
+  }
+}
+function readImportFile_(cb) {
+  var f = $('imp_file').files[0];
+  if (!f) { $('imp_result').textContent = 'CSVファイルを選んでください'; return; }
+  var rd = new FileReader();
+  rd.onload = function () {
+    impBase64 = String(rd.result || '').split(',')[1] || '';
+    if (!impBase64) { $('imp_result').textContent = 'ファイルの読み込みに失敗しました'; return; }
+    cb();
+  };
+  rd.onerror = function () { $('imp_result').textContent = 'ファイルの読み込みに失敗しました'; };
+  rd.readAsDataURL(f);
+}
+function importStatsText_(st) {
+  st = st || {};
+  return '飼い主：新規 ' + (st.owners_new || 0) + ' 件／更新 ' + (st.owners_updated || 0) + ' 件　' +
+    'ペット：新規 ' + (st.pets_new || 0) + ' 件／更新 ' + (st.pets_updated || 0) + ' 件／除外 ' +
+    (st.pets_excluded || 0) + ' 件／無効化 ' + (st.pets_deactivated || 0) + ' 件　スキップ ' + (st.skipped || 0) + ' 行';
+}
+function previewImport() {
+  $('imp_result').textContent = 'プレビューを作成しています…';
+  $('imp_run_btn').disabled = true;
+  $('imp_force_btn').classList.add('hidden');
+  impPreviewed = false;
+  impWarned = false;
+  readImportFile_(function () {
+    run('importAhmics', { key: KEY, importKey: $('imp_key').value, csvBase64: impBase64, dryRun: true }, function (r) {
+      impPreviewed = true;
+      impWarned = !!r.warning;
+      var html = '<b>プレビュー（まだ取り込んでいません）</b><br>' + importStatsText_(r.stats);
+      if (r.warning) {
+        html += '<br><span style="color:#b3261e;font-weight:bold">警告：' + esc(r.warning) + '</span>' +
+          '<br>本当に取り込む場合だけ「件数の減少を承知で取り込む」を押してください。';
+        $('imp_force_btn').classList.remove('hidden');
+      } else {
+        $('imp_run_btn').disabled = false;
+      }
+      $('imp_result').innerHTML = html;
+    }, function (r) {
+      $('imp_result').textContent = (r && r.error) || 'プレビューに失敗しました';
+    });
+  });
+}
+function runImport(force) {
+  if (!impPreviewed || !impBase64) { $('imp_result').textContent = '先にプレビューを実行してください'; return; }
+  if (!force && impWarned) {
+    $('imp_result').textContent = '警告が出ているため、通常の取り込みはできません。「件数の減少を承知で取り込む」を使ってください';
+    return;
+  }
+  $('imp_result').textContent = '取り込んでいます…';
+  $('imp_run_btn').disabled = true;
+  $('imp_force_btn').classList.add('hidden');
+  run('importAhmics', { key: KEY, importKey: $('imp_key').value, csvBase64: impBase64, dryRun: false, force: !!force }, function (r) {
+    $('imp_result').innerHTML = '<b>取り込みが完了しました</b><br>' + importStatsText_(r.stats);
+    impPreviewed = false;
+    impWarned = false;
+    setMsg('Ahmics CSV を取り込みました', 'ok');
+  }, function (r) {
+    // サーバー側の異常ガードで止まった場合は、承知で取り込むボタンを出し直す
+    $('imp_result').textContent = (r && r.error) || '取り込みに失敗しました';
+    if (r && r.guard) { impWarned = true; $('imp_force_btn').classList.remove('hidden'); }
   });
 }
 
