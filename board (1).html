@@ -1,0 +1,1221 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>予約ボード</title>
+<style>
+  :root {
+    --navy: #002B54; --navy2: #14334d; --bg: #edeff0; --line: #AAB7B8; --line-soft: #ccd4d6;
+    --ink: #1c2b33; --muted: #5f7076;
+    --first-bg: #fdf0c4; --first-bd: #a97e12; --first-ink: #7a611c;
+    --reg-bg: #eef1f2; --reg-bd: #7e9094; --reg-ink: #1f4a68;
+    --surg-bg: #fae7e9; --surg-bd: #b23a48; --surg-ink: #8c2a36;
+    --chemo-bg: #e8dff7; --chemo-bd: #6d4fa1; --chemo-ink: #55448c;
+    --block-bg: #dde3e5; --block-bd: #5f7076;
+    --arrived: #e67e22; --exam: #2471a3; --now: #e74c3c;
+    --err: #c0392b; --ok: #1e7d32;
+  }
+  * { box-sizing: border-box; }
+  html { height: 100%; }
+  body { margin: 0; font-family: sans-serif; background: var(--bg); color: var(--ink); }
+  header { background: var(--navy); color: #fff; padding: 10px 14px; }
+  header .row1 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  header h1 { font-size: 17px; margin: 0; }
+  header label { font-size: 12px; }
+  header input[type=password] { padding: 6px 8px; border-radius: 5px; border: 1px solid var(--line); font-size: 14px; }
+  .hbtn { background: #fff; color: var(--navy); border: 0; border-radius: 6px; padding: 7px 14px;
+    font-size: 13px; font-weight: bold; cursor: pointer; }
+  .hbtn:disabled { opacity: .5; }
+  #clock { font-size: 12px; opacity: .9; }
+  nav.tabs { display: flex; gap: 4px; margin-top: 10px; flex-wrap: wrap; }
+  nav.tabs button { background: var(--navy2); color: #cfdce2; border: 1px solid #2c4a63; border-bottom: 0;
+    border-radius: 7px 7px 0 0; padding: 7px 14px; font-size: 13px; cursor: pointer; }
+  nav.tabs button.on { background: var(--bg); color: var(--navy); font-weight: bold; }
+  #msg { display: none; margin: 10px 12px 0; padding: 9px 12px; border-radius: 6px; font-size: 13px; white-space: pre-wrap; }
+  #msg.show { display: block; }
+  #msg.err { background: #fdecea; color: var(--err); border: 1px solid #e5a49d; font-weight: bold; }
+  #msg.ok { background: #e6f4ea; color: var(--ok); border: 1px solid #9ccc9f; }
+  #msg.loading { background: #fff8e1; color: #7a5b00; border: 1px solid #ecd27f; }
+  main { padding: 10px 12px 16px; }
+  .hidden { display: none !important; }
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .toolbar button.nav { background: #fff; border: 1px solid var(--line); border-radius: 6px;
+    padding: 6px 12px; font-size: 14px; cursor: pointer; }
+  #dateLabel { font-size: 17px; font-weight: bold; color: var(--navy); cursor: pointer;
+    border-bottom: 2px dotted var(--navy); padding: 2px 2px; }
+  .toolbar label { font-size: 12px; color: var(--muted); }
+  #dayMemo { display: flex; align-items: flex-start; gap: 8px; background: #fff; border: 1px solid var(--line-soft);
+    border-radius: 6px; padding: 7px 10px; margin-bottom: 8px; font-size: 13px; }
+  #dayMemo .ttl { color: var(--navy); font-weight: bold; white-space: nowrap; }
+  #dayMemo .txt { flex: 1; white-space: pre-wrap; word-break: break-word; }
+  #dayMemo button, .mini { background: #fff; border: 1px solid var(--line); border-radius: 5px;
+    padding: 4px 10px; font-size: 12px; cursor: pointer; }
+  #dayMemo textarea { flex: 1; font-size: 13px; padding: 6px; border: 1px solid var(--line); border-radius: 5px; min-height: 38px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .chip { border: 1px solid var(--line); background: #fff; border-radius: 16px; padding: 5px 12px;
+    font-size: 12.5px; cursor: pointer; color: var(--muted); }
+  .chip.on { background: var(--navy); color: #fff; border-color: var(--navy); font-weight: bold; }
+  .chip .dot { font-size: 10px; margin-left: 3px; }
+  #walkins { display: none; background: #fff7e6; border: 1px solid #ecd27f; border-radius: 6px;
+    padding: 7px 10px; font-size: 12.5px; margin-bottom: 8px; }
+  #walkins.show { display: block; }
+  #calPop { position: absolute; z-index: 60; background: #fff; border: 1px solid var(--line);
+    border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.25); padding: 10px; width: 264px; }
+  #calPop .cal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  #calPop .cal-head button { background: #fff; border: 1px solid var(--line); border-radius: 5px; padding: 4px 10px; cursor: pointer; }
+  #calPop table { width: 100%; border-collapse: collapse; }
+  #calPop th { font-size: 11px; color: var(--muted); padding: 3px 0; }
+  #calPop td { text-align: center; padding: 0; }
+  #calPop td button { width: 100%; padding: 6px 0; font-size: 13px; background: none; border: 0; border-radius: 5px; cursor: pointer; }
+  #calPop td button.sel { background: var(--navy); color: #fff; font-weight: bold; }
+  #calPop td button.today { outline: 2px solid var(--navy); outline-offset: -2px; }
+  /* 高さは JS（fitBoardHeight）が画面下端までの実測値で設定する。min-height は JS 未実行時の下限。 */
+  #boardScroll { overflow: auto; min-height: 300px;
+    background: #fff; border: 1px solid var(--line); border-radius: 6px; position: relative; }
+  #boardInner { position: relative; }
+  .bhead { display: flex; position: sticky; top: 0; z-index: 20; background: var(--navy); color: #fff; }
+  .bhead .corner { flex: 0 0 48px; position: sticky; left: 0; z-index: 21; background: var(--navy);
+    border-right: 1px solid #2c4a63; }
+  .bhead .vh { flex: 0 0 116px; width: 116px; text-align: center; padding: 5px 2px 4px;
+    border-right: 1px solid #2c4a63; }
+  .bhead .vh .nm { font-size: 13.5px; font-weight: bold; line-height: 1.25; }
+  .bhead .vh .sub { font-size: 10.5px; opacity: .85; }
+  .bbody { display: flex; position: relative; }
+  .tcol { flex: 0 0 48px; width: 48px; position: sticky; left: 0; z-index: 15; background: #f4f6f7;
+    border-right: 1px solid var(--line); }
+  .tcol .tl { position: absolute; right: 5px; font-size: 10.5px; color: var(--muted); transform: translateY(-50%); white-space: nowrap; }
+  .tcol .nowtag { position: absolute; left: 1px; right: 1px; text-align: center; background: var(--now); color: #fff;
+    font-size: 9.5px; border-radius: 3px; padding: 1px 0; transform: translateY(-50%); z-index: 16; }
+  .vcol { flex: 0 0 116px; width: 116px; position: relative; border-right: 1px solid var(--line); cursor: pointer; }
+  .vcol .lines { position: absolute; inset: 0; z-index: 0;
+    background:
+      repeating-linear-gradient(to bottom, transparent 0, transparent 43px, var(--line) 43px, var(--line) 44px),
+      repeating-linear-gradient(to bottom, transparent 0, transparent 175px, #e3e8ea 175px, #e3e8ea 176px); }
+  .shade { position: absolute; left: 0; right: 0; z-index: 1; pointer-events: none;
+    background-color: rgba(0, 43, 84, .13);
+    background-image: repeating-linear-gradient(45deg, rgba(0,43,84,.10) 0, rgba(0,43,84,.10) 7px, transparent 7px, transparent 14px); }
+  .res { position: absolute; z-index: 3; border: 1px solid; border-radius: 4px; padding: 2px 4px;
+    font-size: 11px; line-height: 1.3; overflow: hidden; cursor: pointer; }
+  .res .l1 { font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .res .l2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .9; }
+  .res.first { background: var(--first-bg); border-color: var(--first-bd); color: var(--first-ink); }
+  .res.reg { background: var(--reg-bg); border-color: var(--reg-bd); color: var(--reg-ink); }
+  .res.surg { background: var(--surg-bg); border-color: var(--surg-bd); color: var(--surg-ink); }
+  .res.chemo { background: var(--chemo-bg); border-color: var(--chemo-bd); color: var(--chemo-ink); }
+  .res.blk { background: var(--block-bg); border-color: var(--block-bd); color: #43545b; }
+  .res.nominated { border-left: 5px solid var(--navy); }
+  .res.arrived { box-shadow: inset 0 0 0 3px var(--arrived); }
+  .res.exam { box-shadow: inset 0 0 0 3px var(--exam); }
+  .res.cancelled { opacity: .5; }
+  .res.cancelled .l1, .res.cancelled .l2 { text-decoration: line-through; }
+  .badge { display: inline-block; font-size: 9px; line-height: 1; border-radius: 3px; padding: 2px 3px;
+    margin-left: 3px; vertical-align: 1px; background: var(--navy); color: #fff; }
+  .badge.prov { background: #b45309; }
+  #nowLine { position: absolute; left: 0; right: 0; border-top: 2px solid var(--now); z-index: 14; pointer-events: none; }
+  .panel { background: #fff; border: 1px solid var(--line-soft); border-radius: 8px; padding: 14px; max-width: 860px; }
+  .panel h2 { font-size: 15px; color: var(--navy); margin: 0 0 10px; }
+  .f-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px 14px; }
+  label.f { display: block; font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+  input[type=text], input[type=tel], input[type=date], input[type=time], select, textarea {
+    width: 100%; padding: 8px 9px; font-size: 14px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+  textarea { min-height: 52px; resize: vertical; }
+  .btn { background: var(--navy); color: #fff; border: 0; border-radius: 7px; padding: 10px 18px;
+    font-size: 14px; font-weight: bold; cursor: pointer; }
+  .btn:disabled { opacity: .5; }
+  .btn.sub { background: #fff; color: var(--navy); border: 1px solid var(--navy); }
+  .btn.danger { background: #fff; color: var(--err); border: 1px solid var(--err); }
+  .btnrow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .note { font-size: 12px; color: var(--muted); line-height: 1.7; }
+  .vetchecks { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 13px; }
+  .vetchecks label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+  .srow { background: #fff; border: 1px solid var(--line-soft); border-radius: 6px; padding: 9px 12px;
+    margin-bottom: 6px; font-size: 13px; cursor: pointer; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+  .srow:hover { border-color: var(--navy); }
+  .srow .dt { font-weight: bold; color: var(--navy); }
+  .srow .st { font-size: 11px; border: 1px solid var(--line); border-radius: 3px; padding: 1px 5px; }
+  .logrow { background: #fff; border: 1px solid var(--line-soft); border-radius: 6px; padding: 8px 12px;
+    margin-bottom: 5px; font-size: 12.5px; line-height: 1.6; }
+  .who { display: inline-block; font-size: 10.5px; border-radius: 3px; padding: 1px 6px; margin-right: 6px;
+    background: var(--navy); color: #fff; }
+  .who.owner { background: #b45309; }
+  #modalWrap { position: fixed; inset: 0; background: rgba(5, 22, 37, .55); z-index: 100;
+    display: none; align-items: flex-start; justify-content: center; overflow-y: auto; padding: 18px 10px; }
+  #modalWrap.show { display: flex; }
+  #modal { background: #fff; border-radius: 10px; width: 100%; max-width: 620px; padding: 16px; }
+  #modal h2 { font-size: 16px; color: var(--navy); margin: 0 0 8px; }
+  #createErr { display: none; background: #fdecea; color: var(--err); border: 1px solid #e5a49d;
+    border-radius: 6px; padding: 8px 10px; font-size: 13px; margin-top: 10px; white-space: pre-wrap; }
+  #createErr.show { display: block; }
+  .kv { font-size: 13.5px; line-height: 1.9; background: var(--bg); border-radius: 6px; padding: 10px 14px; margin: 8px 0; }
+  .kv b { color: var(--navy); }
+  .statusrow { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  .statusrow button { border: 1px solid var(--line); background: #fff; border-radius: 16px; padding: 6px 13px;
+    font-size: 12.5px; cursor: pointer; }
+  .statusrow button.on { background: var(--navy); color: #fff; border-color: var(--navy); font-weight: bold; }
+  table.menus { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.menus th, table.menus td { border-bottom: 1px solid var(--line-soft); padding: 5px 4px; text-align: left; }
+  table.menus input[type=text] { padding: 6px 7px; }
+  table.menus select { padding: 6px 7px; }
+  .shiftlist { font-size: 12.5px; line-height: 1.8; }
+  .shiftlist .grp { font-weight: bold; color: var(--navy); margin-top: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="row1">
+    <h1>予約ボード</h1>
+    <label>スタッフキー <input type="password" id="key" size="12" autocomplete="off"></label>
+    <button class="hbtn" id="loginBtn" onclick="login()">表示</button>
+    <span id="clock"></span>
+  </div>
+  <nav class="tabs">
+    <button id="tabBtn-board" class="on" onclick="switchTab('board')">ボード</button>
+    <button id="tabBtn-search" onclick="switchTab('search')">予約検索</button>
+    <button id="tabBtn-log" onclick="switchTab('log')">変更履歴</button>
+    <button id="tabBtn-shift" onclick="switchTab('shift')">シフト</button>
+    <button id="tabBtn-settings" onclick="switchTab('settings')">設定</button>
+  </nav>
+</header>
+<p id="msg"></p>
+
+<main>
+  <section id="tab-board">
+    <div class="toolbar">
+      <button class="nav" onclick="moveDate(-1)">◀</button>
+      <span id="dateLabel" onclick="toggleCal(event)">—</span>
+      <button class="nav" onclick="moveDate(1)">▶</button>
+      <button class="nav" onclick="goToday()">今日</button>
+      <label><input type="checkbox" id="showCancelled" onchange="loadBoard()"> キャンセル済みを表示</label>
+      <button class="mini" onclick="loadBoard()">再読み込み</button>
+    </div>
+    <div id="calPop" class="hidden"></div>
+    <div id="dayMemo"><span class="ttl">日別メモ</span><span class="txt" id="memoTxt">（未ログイン）</span></div>
+    <div class="chips" id="vetChips"></div>
+    <div id="walkins"></div>
+    <div id="boardScroll"><div id="boardInner">
+      <p style="padding:16px;color:#5f7076">スタッフキーを入れて「表示」を押してください。</p>
+    </div></div>
+    <p class="note">空きセルをタップすると、その獣医師・時刻で新規予約／ブロックを作成できます。予約タイルをタップすると詳細が開きます。タイルの右側にある細い余白をタップすると、その時刻で重ねて予約を作成できます。</p>
+  </section>
+
+  <section id="tab-search" class="hidden">
+    <div class="panel" style="margin-bottom:12px">
+      <h2>予約検索</h2>
+      <div class="f-grid">
+        <div><label class="f">診察券番号（部分一致）</label><input type="text" id="q_card"></div>
+        <div><label class="f">飼い主名（部分一致）</label><input type="text" id="q_owner"></div>
+        <div><label class="f">ペット名（部分一致）</label><input type="text" id="q_pet"></div>
+        <div><label class="f">期間</label>
+          <select id="q_period">
+            <option value="all">すべて</option>
+            <option value="future" selected>今日以降</option>
+            <option value="today">今日のみ</option>
+            <option value="past">過去</option>
+          </select></div>
+      </div>
+      <label style="font-size:12.5px"><input type="checkbox" id="q_cancelled"> キャンセル済みを含む</label>
+      <p class="note" id="q_count"></p>
+    </div>
+    <div id="searchResults"></div>
+  </section>
+
+  <section id="tab-log" class="hidden">
+    <div class="panel" style="margin-bottom:12px">
+      <h2>変更履歴</h2>
+      <p class="note">新しい順に表示します（変更者：飼い主／スタッフ）。</p>
+      <button class="mini" onclick="loadLog()">再読み込み</button>
+    </div>
+    <div id="logList"></div>
+  </section>
+
+  <section id="tab-shift" class="hidden">
+    <div class="panel" style="margin-bottom:12px">
+      <h2>週次シフト（テンプレート）</h2>
+      <div class="f-grid">
+        <div><label class="f">曜日</label>
+          <select id="t_weekday"><option>日</option><option>月</option><option>火</option><option>水</option><option>木</option><option>金</option><option>土</option></select></div>
+        <div><label class="f">シフト種別</label>
+          <select id="t_type"><option>日勤</option><option>遅番</option></select></div>
+        <div><label class="f">開始</label><input type="time" id="t_start" value="09:00" step="900"></div>
+        <div><label class="f">終了</label><input type="time" id="t_end" value="19:30" step="900"></div>
+        <div><label class="f">休憩開始</label><input type="time" id="t_bs" value="13:00" step="900"></div>
+        <div><label class="f">休憩終了</label><input type="time" id="t_be" value="16:00" step="900"></div>
+      </div>
+      <label class="f" style="margin-top:10px">獣医師（複数選択可：選んだ全員に同じ内容を一括登録します）</label>
+      <div class="vetchecks" id="t_vets"></div>
+      <div class="btnrow">
+        <button class="btn" onclick="saveTemplate(false)">保存</button>
+        <button class="btn danger" onclick="saveTemplate(true)">この曜日・獣医師を削除</button>
+      </div>
+      <div class="shiftlist" id="templateList"></div>
+    </div>
+    <div class="panel">
+      <h2>日別上書き（休み・変更・追加）</h2>
+      <div class="f-grid">
+        <div><label class="f">日付</label><input type="date" id="o_date"></div>
+        <div><label class="f">獣医師</label><select id="o_vet"></select></div>
+        <div><label class="f">種別</label>
+          <select id="o_type"><option>休み</option><option>変更</option><option>追加</option></select></div>
+        <div><label class="f">シフト種別（変更・追加時）</label>
+          <select id="o_stype"><option>日勤</option><option>遅番</option></select></div>
+        <div><label class="f">開始</label><input type="time" id="o_start" value="09:00" step="900"></div>
+        <div><label class="f">終了</label><input type="time" id="o_end" value="19:30" step="900"></div>
+        <div><label class="f">休憩開始</label><input type="time" id="o_bs" value="13:00" step="900"></div>
+        <div><label class="f">休憩終了</label><input type="time" id="o_be" value="16:00" step="900"></div>
+      </div>
+      <div class="btnrow">
+        <button class="btn" onclick="saveOverride(false)">保存</button>
+        <button class="btn danger" onclick="saveOverride(true)">この日・獣医師の上書きを削除</button>
+      </div>
+      <div class="shiftlist" id="overrideList"></div>
+    </div>
+  </section>
+
+  <section id="tab-settings" class="hidden">
+    <div class="panel" style="margin-bottom:12px">
+      <h2>同時予約の上限（飼い主向けネット予約）</h2>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <select id="s_max" style="width:110px">
+          <option value="1">1件</option><option value="2">2件</option><option value="3">3件</option>
+          <option value="4">4件</option><option value="5">5件</option><option value="6">6件</option>
+          <option value="7">7件</option><option value="8">8件</option><option value="9">9件</option>
+        </select>
+        <span id="s_current" style="font-size:13px">現在：未取得</span>
+        <button class="btn" onclick="saveSettings()">保存</button>
+        <span id="s_msg" style="font-size:13px"></span>
+      </div>
+      <p class="note">同じ時刻にかかる通常予約（キャンセル・ブロックを除く）がこの件数に達すると、飼い主のネット予約ではその時刻が×になります（獣医師の枠が空いていても）。スタッフ側の予約には適用されません。変更は即時反映され、変更履歴に残ります。</p>
+    </div>
+    <div class="panel">
+      <h2>予約メニュー設定</h2>
+      <table class="menus">
+        <thead><tr><th>メニュー名</th><th style="width:110px">所要時間</th><th style="width:150px">表示先</th><th style="width:56px"></th></tr></thead>
+        <tbody id="menuRows"></tbody>
+      </table>
+      <div class="btnrow">
+        <button class="btn sub" onclick="addMenuRow()">＋ メニューを追加</button>
+        <button class="btn" onclick="saveMenus()">保存</button>
+        <span id="m_msg" style="font-size:13px"></span>
+      </div>
+      <p class="note">所要時間は15〜120分（15分刻み）。飼い主向けメニューは、所要時間15分のものは15分刻み、それ以外は30分刻みの開始時刻になります（メニュー名を変えても所要時間で判定します）。スタッフの新規予約フォームでは、メニューを選ぶと所要時間が自動で入ります。</p>
+    </div>
+    <div class="panel">
+      <h2>バージョン</h2>
+      <p class="note" id="buildInfo">画面：— ／ サーバー：—</p>
+      <p class="note">画面とサーバーの日時が違うときは、どちらか一方の貼り直し・再デプロイが漏れています。両方が同じ日時なら最新版です。</p>
+    </div>
+  </section>
+</main>
+
+<div id="modalWrap"><div id="modal"></div></div>
+
+<script>
+// ===== 接続先・通信層（GitHub Pages 対応） =====
+// API_URL: 接続先の GAS ウェブアプリ URL（末尾は /exec）。接続先を変えるときはここだけ書き換える。
+const API_URL = 'https://script.google.com/macros/s/AKfycbzHY1eKQtCr1dT42PDZYems0YclZPH9xq87_O1lsJMDb92WSb4lN26D07qX4VANXf1d/exec';
+// GAS の画面（HtmlService）で開かれたときは従来どおり google.script.run、
+// GitHub Pages など google.script.run が無い環境では API_URL へ fetch で POST する。
+// fetch の方式は電子診察券 card.html と同じ実績方式：JSON 文字列をそのまま body に入れ、
+// Content-Type は付けない（text/plain 扱いになり CORS プリフライトが発生しない）。
+// GAS のリダイレクトは fetch が自動でたどり、応答は JSON で受け取る。
+// doPost 側は body.action でルーティングするので、アクション名を action に入れて送る。
+function apiCall_(fn, args, onOk, onErr) {
+  if (window.google && google.script && google.script.run) {
+    google.script.run.withSuccessHandler(onOk).withFailureHandler(onErr)[fn](args);
+    return;
+  }
+  var body = { action: fn };
+  for (var k in args) body[k] = args[k];
+  fetch(API_URL, { method: 'POST', body: JSON.stringify(body) })
+    .then(function (res) { return res.json(); })
+    .then(function (r) { onOk(r); })
+    .catch(function () { onErr(); });
+}
+var BOARD_BUILD = '2026-12-08 19:55'; // ファイルを修正したらこの日時を更新する。設定タブに画面／サーバーのビルド日時を表示する。
+var KEY = '';
+var config = null;
+var board = null;
+var curDate = '';
+var visibleVets = {};
+var visibleVetsDate = ''; // visibleVets が対象とする日付。日付が変わったらデフォルト表示に戻す
+var scrolledToNow = false;
+
+var DAY_START = 8 * 60, DAY_END = 24 * 60, ROW = 44, COLW = 116, TIMEW = 48;
+var WD = ['日', '月', '火', '水', '木', '金', '土'];
+var STATUSES = ['予約済', '来院済み', '診察中', '完了', 'キャンセル'];
+// 獣医師の表示順（固定）：その他・松原・佐々木・佐藤・成瀬・池田・五十嵐・明渡・蓮見・原田。
+// サーバーやシートの並び順に引きずられないよう、クライアント側で名前順に並べ替える。
+var VET_ORDER = ['松原', '佐々木', '佐藤', '成瀬', '池田', '五十嵐', '明渡', '蓮見', '原田'];
+var TAP_GAP = 14; // 予約タイルの右側に残すタップ可能な余白(px)。ここをタップすると重ね予約を作れる。
+function orderedVetIds() {
+  var vets = ((config && config.vets) || []).slice();
+  vets.sort(function (a, b) {
+    var ia = VET_ORDER.indexOf(a.vet_name); if (ia < 0) ia = 999;
+    var ib = VET_ORDER.indexOf(b.vet_name); if (ib < 0) ib = 999;
+    return ia - ib;
+  });
+  return ['OTHER'].concat(vets.map(function (v) { return v.vet_id; }));
+}
+
+function storeGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+function storeSet(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) {
+  return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function fmtD(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function parseD(s) { var p = String(s || '').split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+function todayStr() { return fmtD(new Date()); }
+function minOf(t) { var p = String(t || '').split(':'); return p.length === 2 ? (+p[0]) * 60 + (+p[1]) : null; }
+function fmtMin(m) { return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
+function jpDate(s) { var d = parseD(s); return (d.getMonth() + 1) + '月' + d.getDate() + '日（' + WD[d.getDay()] + '）'; }
+
+function setMsg(t, cls) {
+  var m = $('msg');
+  if (!t) { m.className = ''; m.textContent = ''; return; }
+  m.textContent = t; m.className = 'show ' + (cls || 'ok');
+}
+function run(fn, args, ok, failFn) {
+  setMsg('読み込み中…', 'loading');
+  apiCall_(fn, args, function (r) {
+    if (r && r.ok === false) {
+      if (failFn) failFn(r); else setMsg(r.error || 'エラーが発生しました', 'err');
+      return;
+    }
+    setMsg('');
+    ok(r);
+  }, function () {
+    if (failFn) failFn({ ok: false, error: '通信エラーが発生しました' });
+    else setMsg('通信エラーが発生しました。もう一度お試しください。', 'err');
+  });
+}
+function getKey() {
+  var k = $('key').value;
+  if (k) { KEY = k; storeSet('staffKey', k); }
+  return KEY;
+}
+
+(function init() {
+  var saved = storeGet('staffKey');
+  if (saved) { $('key').value = saved; KEY = saved; }
+  curDate = todayStr();
+  $('o_date').value = curDate;
+  tickClock();
+  setInterval(tickClock, 30000);
+  setInterval(drawNowLine, 30000);
+  if (KEY) login();
+})();
+function tickClock() {
+  var t = new Date();
+  $('clock').textContent = '現在 ' + fmtMin(t.getHours() * 60 + t.getMinutes());
+}
+function login() {
+  if (!getKey()) { setMsg('スタッフキーを入れてください', 'err'); return; }
+  $('loginBtn').disabled = true;
+  run('getConfig', { key: KEY }, function (r) {
+    $('loginBtn').disabled = false;
+    config = r;
+    fillVetSelects();
+    loadBoard();
+    loadSettings();
+    loadMenus();
+  }, function (r) {
+    $('loginBtn').disabled = false;
+    setMsg(r.error || '認証エラー', 'err');
+  });
+}
+function vetName(id) {
+  if (id === 'OTHER') return 'その他';
+  var v = (config && config.vets || []).find(function (x) { return x.vet_id === id; });
+  return v ? v.vet_name : id;
+}
+function fillVetSelects() {
+  var sel = $('o_vet'); sel.innerHTML = '';
+  orderedVetIds().slice(1).forEach(function (vid) {
+    var o = document.createElement('option');
+    o.value = vid; o.textContent = vetName(vid);
+    sel.appendChild(o);
+  });
+  // 週次テンプレートは複数選択（チェックボックス）で一括登録できるようにする
+  var w = $('t_vets'); w.innerHTML = '';
+  orderedVetIds().slice(1).forEach(function (vid) {
+    var lab = document.createElement('label');
+    var cb = document.createElement('input');
+    cb.type = 'checkbox'; cb.className = 't_vet_cb'; cb.value = vid;
+    lab.appendChild(cb);
+    lab.appendChild(document.createTextNode(' ' + vetName(vid)));
+    w.appendChild(lab);
+  });
+}
+
+function switchTab(name) {
+  ['board', 'search', 'log', 'shift', 'settings'].forEach(function (t) {
+    $('tab-' + t).classList.toggle('hidden', t !== name);
+    $('tabBtn-' + t).classList.toggle('on', t === name);
+  });
+  if (name === 'board') fitBoardHeight();
+  if (!KEY) return;
+  if (name === 'log') loadLog();
+  if (name === 'shift') loadShiftConfig();
+  if (name === 'search') doSearch();
+}
+
+function moveDate(d) {
+  var dt = parseD(curDate); dt.setDate(dt.getDate() + d);
+  curDate = fmtD(dt); scrolledToNow = false; loadBoard();
+}
+function goToday() { curDate = todayStr(); scrolledToNow = false; loadBoard(); }
+var calCursor = null;
+function toggleCal(ev) {
+  var pop = $('calPop');
+  if (!pop.classList.contains('hidden')) { pop.classList.add('hidden'); return; }
+  var d = parseD(curDate);
+  calCursor = new Date(d.getFullYear(), d.getMonth(), 1);
+  renderCalPop();
+  var r = $('dateLabel').getBoundingClientRect();
+  pop.style.left = (window.scrollX + r.left) + 'px';
+  pop.style.top = (window.scrollY + r.bottom + 6) + 'px';
+  pop.classList.remove('hidden');
+  ev.stopPropagation();
+}
+document.addEventListener('click', function (e) {
+  var pop = $('calPop');
+  if (!pop.classList.contains('hidden') && !pop.contains(e.target)) pop.classList.add('hidden');
+});
+function renderCalPop() {
+  var pop = $('calPop');
+  var y = calCursor.getFullYear(), mo = calCursor.getMonth();
+  var first = new Date(y, mo, 1), last = new Date(y, mo + 1, 0);
+  var html = '<div class="cal-head"><button onclick="calMove(-1)">‹ 前月</button><b>' +
+    y + '年' + (mo + 1) + '月</b><button onclick="calMove(1)">翌月 ›</button></div>' +
+    '<table><tr>' + WD.map(function (w) { return '<th>' + w + '</th>'; }).join('') + '</tr><tr>';
+  for (var i = 0; i < first.getDay(); i++) html += '<td></td>';
+  for (var d = 1; d <= last.getDate(); d++) {
+    var ds = fmtD(new Date(y, mo, d));
+    if ((first.getDay() + d - 1) % 7 === 0 && d > 1) html += '</tr><tr>';
+    html += '<td><button class="' + (ds === curDate ? 'sel' : '') + (ds === todayStr() ? ' today' : '') +
+      '" onclick="pickDate(\'' + ds + '\')">' + d + '</button></td>';
+  }
+  html += '</tr></table>';
+  pop.innerHTML = html;
+}
+function calMove(d) {
+  calCursor.setMonth(calCursor.getMonth() + d);
+  renderCalPop();
+}
+function pickDate(ds) {
+  curDate = ds; scrolledToNow = false;
+  $('calPop').classList.add('hidden');
+  loadBoard();
+}
+
+function loadBoard() {
+  if (!getKey()) { setMsg('スタッフキーを入れてください', 'err'); return; }
+  if (!config) { login(); return; }
+  run('getBoard', { key: KEY, date: curDate, includeCancelled: $('showCancelled').checked }, function (r) {
+    board = r;
+    var b = $('buildInfo');
+    if (b) b.textContent = '画面：' + BOARD_BUILD + ' ／ サーバー：' + (r.server_build || '—');
+    renderBoard();
+  });
+  loadDayMemo(); // 日別メモはボード取得と並行して取る（直列に待たない）
+}
+function loadDayMemo() {
+  run('getDayMemo', { key: KEY, date: curDate }, function (r) { renderMemo(r.memo || ''); });
+}
+function renderMemo(memo) {
+  var w = $('dayMemo');
+  w.innerHTML = '<span class="ttl">日別メモ</span><span class="txt">' +
+    (memo ? esc(memo) : '（なし）') + '</span>';
+  var b = document.createElement('button');
+  b.textContent = '編集';
+  b.onclick = function () { editMemo(memo); };
+  w.appendChild(b);
+  fitBoardHeight(); // 日別メモの高さが変わるとボードの top も変わるため再実測する
+}
+function editMemo(memo) {
+  var w = $('dayMemo');
+  w.innerHTML = '<span class="ttl">日別メモ</span>';
+  var ta = document.createElement('textarea');
+  ta.value = memo;
+  w.appendChild(ta);
+  var save = document.createElement('button');
+  save.textContent = '保存';
+  save.onclick = function () {
+    run('setDayMemo', { key: KEY, date: curDate, memo: ta.value }, function (r) {
+      renderMemo(r.memo || '');
+      setMsg('日別メモを保存しました', 'ok');
+    });
+  };
+  var cancel = document.createElement('button');
+  cancel.textContent = 'キャンセル';
+  cancel.onclick = function () { renderMemo(memo); };
+  w.appendChild(save); w.appendChild(cancel);
+  fitBoardHeight(); // メモ編集フォームの高さ分、ボードの top が変わるため再実測する
+  ta.focus();
+}
+
+function shiftOf(vetId) {
+  if (!board) return null;
+  return (board.shifts || []).find(function (s) { return s.vet_id === vetId; }) || null;
+}
+function defaultVisible() {
+  visibleVets = { OTHER: true };
+  (config.vets || []).forEach(function (v) { visibleVets[v.vet_id] = !!shiftOf(v.vet_id); });
+}
+function renderChips() {
+  var w = $('vetChips'); w.innerHTML = '';
+  var ids = orderedVetIds();
+  ids.forEach(function (id) {
+    var b = document.createElement('button');
+    b.className = 'chip' + (visibleVets[id] ? ' on' : '');
+    b.innerHTML = esc(id === 'OTHER' ? 'その他' : vetName(id)) +
+      (shiftOf(id) ? '<span class="dot">●</span>' : '');
+    b.title = shiftOf(id) ? '出勤' : '休み（タップで表示切替）';
+    b.onclick = function () { visibleVets[id] = !visibleVets[id]; renderChips(); renderGrid(); };
+    w.appendChild(b);
+  });
+}
+function catOf(r) {
+  if (r.kind === 'ブロック') return 'blk';
+  if (r.menu === '手術') return 'surg';
+  if (r.menu === '抗がん剤') return 'chemo';
+  if (r.visit_type === '初診') return 'first';
+  return 'reg';
+}
+function layoutLanes(items) {
+  var sorted = items.slice().sort(function (a, b) {
+    return (a._s - b._s) || ((b._e - b._s) - (a._e - a._s));
+  });
+  var clusters = [], cur = null;
+  sorted.forEach(function (it) {
+    if (!cur || it._s >= cur.end) { cur = { items: [], end: it._e }; clusters.push(cur); }
+    cur.items.push(it);
+    if (it._e > cur.end) cur.end = it._e;
+  });
+  clusters.forEach(function (cl) {
+    var laneEnds = [];
+    cl.items.forEach(function (it) {
+      var li = 0;
+      while (li < laneEnds.length && laneEnds[li] > it._s) li++;
+      laneEnds[li] = it._e;
+      it._lane = li;
+    });
+    cl.items.forEach(function (it) { it._lanes = laneEnds.length; });
+  });
+  return sorted;
+}
+function renderBoard() {
+  $('dateLabel').textContent = jpDate(curDate) + ' ' + curDate;
+  // 日付が変わったら、その日の出勤者＋その他をデフォルト表示にする（手動変更はリセット）。
+  // 同じ日の中ではチップでの手動変更を保持する。
+  if (visibleVetsDate !== curDate) { defaultVisible(); visibleVetsDate = curDate; }
+  var has = false;
+  Object.keys(visibleVets).forEach(function (k) { if (visibleVets[k]) has = true; });
+  if (!has) defaultVisible();
+  renderChips();
+  var wk = $('walkins');
+  if (board.walkins && board.walkins.length) {
+    wk.className = 'show';
+    wk.innerHTML = '予約なしで来院：' + board.walkins.map(function (x) {
+      return esc(x.owner_surname) + 'さま（' + esc(x.card_no) + '）';
+    }).join('、');
+  } else { wk.className = ''; wk.innerHTML = ''; }
+  renderGrid();
+}
+function visibleCols() {
+  return orderedVetIds().filter(function (id) { return visibleVets[id]; });
+}
+function shadeSegs(colId) {
+  if (colId === 'OTHER') return [];
+  var sh = shiftOf(colId);
+  if (!sh) return [{ s: DAY_START, e: DAY_END }];
+  var segs = [];
+  var ss = (sh.start_min === null || sh.start_min === undefined) ? DAY_START : sh.start_min;
+  var ee = (sh.end_min === null || sh.end_min === undefined) ? DAY_END : sh.end_min;
+  if (ss > DAY_START) segs.push({ s: DAY_START, e: Math.min(ss, DAY_END) });
+  if (ee < DAY_END) segs.push({ s: Math.max(ee, DAY_START), e: DAY_END });
+  if (sh.break_start_min !== null && sh.break_start_min !== undefined &&
+      sh.break_end_min !== null && sh.break_end_min !== undefined) {
+    segs.push({ s: Math.max(sh.break_start_min, DAY_START), e: Math.min(sh.break_end_min, DAY_END) });
+  }
+  return segs.filter(function (x) { return x.e > x.s; });
+}
+function renderGrid() {
+  var inner = $('boardInner');
+  var cols = visibleCols();
+  var height = (DAY_END - DAY_START) / 15 * ROW;
+  var width = TIMEW + cols.length * COLW;
+  var html = '<div class="bhead" style="width:' + width + 'px"><div class="corner"></div>';
+  cols.forEach(function (id) {
+    var sh = shiftOf(id);
+    var sub = id === 'OTHER' ? '薬のみ等' : (sh ? sh.shift_type : '休み');
+    html += '<div class="vh"><div class="nm">' + esc(id === 'OTHER' ? 'その他' : vetName(id)) +
+      '</div><div class="sub">' + esc(sub) + '</div></div>';
+  });
+  html += '</div><div class="bbody" style="width:' + width + 'px;height:' + height + 'px">';
+  html += '<div class="tcol" style="height:' + height + 'px">';
+  for (var m = DAY_START; m < DAY_END; m += 30) {
+    html += '<span class="tl" style="top:' + ((m - DAY_START) / 15 * ROW) + 'px">' + fmtMin(m) + '</span>';
+  }
+  html += '<span class="tl" style="top:' + height + 'px">' + fmtMin(DAY_END) + '</span>';
+  html += '<span class="nowtag hidden" id="nowTag"></span></div>';
+  var all = (board.reservations || []).concat(board.blocks || []);
+  cols.forEach(function (id) {
+    html += '<div class="vcol" data-vet="' + esc(id) + '" style="height:' + height + 'px"><div class="lines"></div>';
+    shadeSegs(id).forEach(function (sg) {
+      var top = (sg.s - DAY_START) / 15 * ROW;
+      html += '<div class="shade" style="top:' + top + 'px;height:' + ((sg.e - sg.s) / 15 * ROW) +
+        'px;background-position:0 ' + (-top) + 'px"></div>';
+    });
+    var items = all.filter(function (r) { return (r.vet_ids || []).indexOf(id) >= 0; })
+      .map(function (r) {
+        var c = Object.assign({}, r);
+        c._s = minOf(r.start_time); c._e = c._s + (Number(r.units) || 1) * 15;
+        return c;
+      }).filter(function (r) { return r._s !== null; });
+    layoutLanes(items).forEach(function (r) {
+      var top = (r._s - DAY_START) / 15 * ROW;
+      var h = Math.max((r._e - r._s) / 15 * ROW - 2, 20);
+      // タイルは列幅いっぱいにせず、右端に TAP_GAP 分の余白を残す。
+      // その余白は列のクリック領域になるので、タイル横をタップして重ね予約を始められる。
+      var lanes = r._lanes || 1;
+      var left = 'calc((100% - ' + TAP_GAP + 'px) * ' + ((r._lane || 0) / lanes) + ' + 1px)';
+      var wdt = 'calc((100% - ' + TAP_GAP + 'px) / ' + lanes + ' - 2px)';
+      var cls = 'res ' + catOf(r) +
+        (r.nominated ? ' nominated' : '') +
+        (r.status === '来院済み' ? ' arrived' : '') +
+        (r.status === '診察中' ? ' exam' : '') +
+        (r.status === 'キャンセル' ? ' cancelled' : '');
+      var l1, l2 = '';
+      if (r.kind === 'ブロック') { l1 = 'ブロック'; l2 = r.memo || ''; }
+      else { l1 = (r.owner_surname || '') + ' ' + (r.pet_name || ''); l2 = r.memo || ''; }
+      html += '<div class="' + cls + '" data-rid="' + esc(r.reservation_id) + '" style="top:' + top +
+        'px;height:' + h + 'px;left:' + left + ';width:' + wdt + '">' +
+        '<div class="l1">' + esc(l1) +
+        (r.nominated ? '<span class="badge">指名</span>' : '') +
+        (r.provisional ? '<span class="badge prov">仮登録</span>' : '') + '</div>' +
+        (l2 ? '<div class="l2">' + esc(l2) + '</div>' : '') + '</div>';
+    });
+    html += '</div>';
+  });
+  html += '<div id="nowLine" class="hidden"></div></div>';
+  inner.innerHTML = html;
+  inner.querySelectorAll('.vcol').forEach(function (col) {
+    col.addEventListener('click', function (e) {
+      if (e.target.closest('.res')) return;
+      var rect = col.getBoundingClientRect();
+      var y = e.clientY - rect.top;
+      var minute = DAY_START + Math.floor(y / ROW) * 15;
+      if (minute < DAY_START || minute >= DAY_END) return;
+      openCreate(col.dataset.vet, curDate, fmtMin(minute));
+    });
+  });
+  inner.querySelectorAll('.res').forEach(function (el) {
+    el.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var r = all.find(function (x) { return x.reservation_id === el.dataset.rid; });
+      if (r) openDetail(r);
+    });
+  });
+  drawNowLine();
+  if (curDate === todayStr() && !scrolledToNow) {
+    scrolledToNow = true;
+    var now = new Date(), nm = now.getHours() * 60 + now.getMinutes();
+    $('boardScroll').scrollTop = Math.max(0, (nm - DAY_START) / 15 * ROW - 160);
+  }
+  fitBoardHeight();
+}
+// ボード表示エリアの高さを実測で画面下端まで広げる。
+// GAS HtmlService の iframe 内では 100dvh や flex による縦伸ばしが効かないため、
+// boardScroll の画面上の top から「innerHeight - top - 下部余白(8px)」を height に設定する。
+function fitBoardHeight() {
+  var el = $('boardScroll');
+  if (!el) return;
+  if ($('tab-board').classList.contains('hidden')) return; // 非表示タブでは実測できない
+  var top = el.getBoundingClientRect().top;
+  var h = window.innerHeight - top - 8;
+  if (h < 300) h = 300; // 最小高さ
+  el.style.height = h + 'px';
+}
+window.addEventListener('resize', fitBoardHeight);
+function drawNowLine() {
+  var line = $('nowLine'), tag = $('nowTag');
+  if (!line) return;
+  var now = new Date(), nm = now.getHours() * 60 + now.getMinutes();
+  if (curDate !== todayStr() || nm < DAY_START || nm > DAY_END) {
+    line.classList.add('hidden'); if (tag) tag.classList.add('hidden'); return;
+  }
+  var top = (nm - DAY_START) / 15 * ROW;
+  line.style.top = top + 'px';
+  line.classList.remove('hidden');
+  if (tag) {
+    tag.style.top = top + 'px';
+    tag.textContent = '現在 ' + fmtMin(nm);
+    tag.classList.remove('hidden');
+  }
+}
+
+/* ---------- 書き込み結果のローカル反映（ボード再取得なし） ---------- */
+// 登録・変更・キャンセル・状態変更のあとは、サーバーが返した予約データで
+// 手元の board を差し替えて再描画する。getBoard を取り直さないので速いし、
+// 「登録したのにボードに出ない」が起きない。
+function applyReservation(f) {
+  if (!board || !f || !f.reservation_id || f.date !== curDate) return false;
+  board.reservations = (board.reservations || []).filter(function (x) { return x.reservation_id !== f.reservation_id; });
+  board.blocks = (board.blocks || []).filter(function (x) { return x.reservation_id !== f.reservation_id; });
+  var hideCancelled = f.status === 'キャンセル' && !$('showCancelled').checked;
+  if (!hideCancelled) {
+    if (f.kind === 'ブロック') board.blocks.push(f); else board.reservations.push(f);
+  }
+  renderBoard();
+  return true;
+}
+
+/* ---------- モーダル ---------- */
+function openModal(html) {
+  $('modal').innerHTML = html;
+  $('modalWrap').classList.add('show');
+}
+function closeModal() { $('modalWrap').classList.remove('show'); }
+$('modalWrap').addEventListener('click', function (e) { if (e.target === $('modalWrap')) closeModal(); });
+
+function vetChecksHtml(selected) {
+  var ids = orderedVetIds();
+  return '<div class="vetchecks">' + ids.map(function (id) {
+    return '<label><input type="checkbox" class="f_vet" value="' + esc(id) + '"' +
+      (selected.indexOf(id) >= 0 ? ' checked' : '') + '> ' + esc(id === 'OTHER' ? 'その他' : vetName(id)) + '</label>';
+  }).join('') + '</div>';
+}
+function durOptions(selMin) {
+  var h = '';
+  for (var m = 15; m <= 180; m += 15) {
+    h += '<option value="' + m + '"' + (m === selMin ? ' selected' : '') + '>' + m + '分</option>';
+  }
+  return h;
+}
+function menuOptions(sel) {
+  var names = Object.keys((config && config.staff_menus) || {});
+  var h = '<option value="">（指定なし）</option>';
+  names.forEach(function (n) {
+    h += '<option value="' + esc(n) + '"' + (n === sel ? ' selected' : '') + '>' + esc(n) + '</option>';
+  });
+  return h;
+}
+function onMenuPick() {
+  var m = $('f_menu').value;
+  var menus = (config && config.staff_menus) || {};
+  if (m && menus[m]) $('f_dur').value = String(menus[m]);
+}
+
+/* ---------- 新規予約／ブロック ---------- */
+function openCreate(vetId, date, time) {
+  var html = '<h2>新規予約 / ブロック</h2>' +
+    '<div class="f-grid">' +
+    '<div><label class="f">種別</label><select id="f_kind"><option>通常予約</option><option>ブロック</option></select></div>' +
+    '<div><label class="f">日付</label><input type="date" id="f_date" value="' + esc(date) + '"></div>' +
+    '<div><label class="f">開始</label><input type="time" id="f_start" value="' + esc(time) + '" step="900"></div>' +
+    '<div><label class="f">所要時間</label><select id="f_dur">' + durOptions(30) + '</select></div>' +
+    '<div><label class="f">メニュー</label><select id="f_menu" onchange="onMenuPick()">' + menuOptions('一般診療') + '</select></div>' +
+    '<div><label class="f">初診/再診</label><select id="f_visit"><option value="">—</option><option>初診</option><option>再診</option></select></div>' +
+    '<div><label class="f">診察券番号</label><input type="text" id="f_card" placeholder="空欄可"></div>' +
+    '<div><label class="f">飼い主名（番号不明時）</label><input type="text" id="f_owner"></div>' +
+    '<div><label class="f">ペット名</label><input type="text" id="f_pet"></div>' +
+    '<div><label class="f">動物種（仮登録時）</label><input type="text" id="f_species" placeholder="例：猫"></div>' +
+    '</div>' +
+    '<label style="font-size:13px;display:block;margin-top:8px"><input type="checkbox" id="f_nom"> 指名あり</label>' +
+    '<label style="font-size:13px;display:block;margin-top:4px"><input type="checkbox" id="f_prov"> 新しいペットとして仮登録する（診察券番号とペット名が必要）</label>' +
+    '<label class="f" style="margin-top:10px">担当獣医師（複数選択可）</label>' + vetChecksHtml([vetId]) +
+    '<label class="f" style="margin-top:10px">症状</label><textarea id="f_symptom"></textarea>' +
+    '<label class="f">院内メモ</label><textarea id="f_memo"></textarea>' +
+    '<div id="createErr"></div>' +
+    '<div id="confirmArea"></div>' +
+    '<div class="btnrow"><button class="btn" id="createBtn" onclick="submitCreate(false)">登録する</button>' +
+    '<button class="btn sub" onclick="closeModal()">閉じる</button></div>';
+  openModal(html);
+  onMenuPick();
+}
+function checkedVets() {
+  var out = [];
+  document.querySelectorAll('.f_vet').forEach(function (c) { if (c.checked) out.push(c.value); });
+  return out;
+}
+// 作成モーダル内のエラー表示（ページ上部の #msg はモーダルの陰に隠れて見えないため、
+// 登録エラーは必ずモーダル内にも出す）
+function createErr(t) {
+  var e = $('createErr');
+  if (!e) { if (t) setMsg(t, 'err'); return; }
+  e.textContent = t || '';
+  e.className = t ? 'show' : '';
+}
+function submitCreate(confirm) {
+  var body = {
+    key: KEY,
+    kind: $('f_kind').value,
+    date: $('f_date').value,
+    start_time: $('f_start').value,
+    units: Number($('f_dur').value) / 15, // 単位規約：APIの units は「15分単位の個数」（フォーム値は分なのでここで変換）
+    menu: $('f_menu').value,
+    visit_type: $('f_visit').value,
+    nominated: $('f_nom').checked,
+    vet_ids: checkedVets(),
+    card_no: $('f_card').value.trim(),
+    owner_name: $('f_owner').value.trim(),
+    pet_name: $('f_pet').value.trim(),
+    symptom: $('f_symptom').value.trim(),
+    memo: $('f_memo').value.trim(),
+    confirm: !!confirm
+  };
+  createErr('');
+  if (!body.date || !body.start_time) { createErr('日付と開始時刻を入れてください'); return; }
+  var btn = $('createBtn'); btn.disabled = true;
+  var doCreate = function (petId) {
+    if (petId) body.pet_id = petId;
+    run('createReservation', body, function (r) {
+      closeModal();
+      setMsg('予約を登録しました', 'ok');
+      if (body.date !== curDate) { curDate = body.date; scrolledToNow = false; loadBoard(); }
+      else if (!applyReservation(r.reservation)) loadBoard();
+    }, function (r) {
+      btn.disabled = false;
+      if (r.needConfirm) {
+        var names = (r.conflicts || []).map(function (c) {
+          return esc(c.start_time) + ' ' + esc(c.owner_surname || '') + ' ' + esc(c.pet_name || '');
+        }).join('、');
+        $('confirmArea').innerHTML = '<div class="kv" style="background:#fdecea">同じ時間帯に既存の予約があります（' +
+          names + '）。<br><button class="btn danger" style="margin-top:6px" onclick="submitCreate(true)">重ねて登録する</button></div>';
+        setMsg('');
+      } else {
+        createErr(r.error || '登録に失敗しました');
+      }
+    });
+  };
+  if ($('f_prov').checked) {
+    if (!body.card_no || !body.pet_name) {
+      btn.disabled = false;
+      createErr('仮登録には診察券番号とペット名が必要です');
+      return;
+    }
+    run('createProvisionalPet', { key: KEY, card_no: body.card_no, pet_name: body.pet_name,
+      species: $('f_species').value.trim() }, function (r) {
+      doCreate(r.pet_id);
+    }, function (r) {
+      btn.disabled = false;
+      createErr(r.error || '仮登録に失敗しました');
+    });
+  } else {
+    doCreate('');
+  }
+}
+
+/* ---------- 予約詳細・編集 ---------- */
+function endTimeOf(r) {
+  var s = minOf(r.start_time);
+  return s === null ? '' : fmtMin(s + (Number(r.units) || 1) * 15);
+}
+function openDetail(r) {
+  var vets = (r.vet_ids || []).map(function (id) { return id === 'OTHER' ? 'その他' : vetName(id); }).join('、');
+  var html = '<h2>' + (r.kind === 'ブロック' ? 'ブロック詳細' : '予約詳細') + '</h2>' +
+    '<div class="kv">' +
+    '<b>日時</b>：' + jpDate(r.date) + ' ' + esc(r.start_time) + '〜' + endTimeOf(r) + '（' + (Number(r.units) || 1) * 15 + '分）<br>' +
+    '<b>担当</b>：' + esc(vets || '—') + (r.nominated ? '（指名）' : '') + '<br>' +
+    '<b>飼い主</b>：' + esc(r.owner_name || '—') + 'さま（診察券番号：' + esc(r.card_no || '不明') + '）<br>' +
+    '<b>ペット</b>：' + esc(r.pet_name || '—') + (r.provisional ? ' <span class="badge prov">新規ペット・要確認</span>' : '') + '<br>' +
+    '<b>内容</b>：' + esc([r.visit_type, r.menu].filter(Boolean).join(' / ') || '—') + '<br>' +
+    '<b>症状</b>：' + esc(r.symptom || '—') + '<br>' +
+    '<b>院内メモ</b>：' + esc(r.memo || '—') + '<br>' +
+    '<b>受付経路</b>：' + esc(r.source || '—') + '　<b>状態</b>：' + esc(r.status) +
+    '</div>';
+  html += '<div class="statusrow">' + STATUSES.map(function (st) {
+    return '<button class="' + (r.status === st ? 'on' : '') + '" onclick="changeStatus(\'' +
+      esc(r.reservation_id) + '\',\'' + st + '\')">' + st + '</button>';
+  }).join('') + '</div>';
+  html += '<div class="btnrow">' +
+    '<button class="btn" onclick="openEdit(\'' + esc(r.reservation_id) + '\')">編集する</button>' +
+    (r.status === 'キャンセル'
+      ? '<button class="btn" onclick="restoreRes(\'' + esc(r.reservation_id) + '\')">予約に戻す</button>'
+      : '<button class="btn danger" onclick="cancelRes(\'' + esc(r.reservation_id) + '\')">キャンセルする</button>') +
+    '<button class="btn sub" onclick="closeModal()">閉じる</button></div>';
+  html += '<h2 style="margin-top:16px">この予約の変更履歴</h2><div id="detailHistory"><p class="note">読み込み中…</p></div>';
+  openModal(html);
+  run('getChangeLog', { key: KEY, reservation_id: r.reservation_id, limit: 50 }, function (res) {
+    var w = $('detailHistory');
+    if (!w) return;
+    if (!res.entries.length) { w.innerHTML = '<p class="note">履歴はありません。</p>'; return; }
+    w.innerHTML = res.entries.map(logRowHtml).join('');
+  });
+}
+function findRes(id) {
+  var all = board ? (board.reservations || []).concat(board.blocks || []) : [];
+  return all.find(function (x) { return x.reservation_id === id; }) || lastSearchHit(id);
+}
+var searchCache = [];
+function lastSearchHit(id) {
+  return searchCache.find(function (x) { return x.reservation_id === id; }) || null;
+}
+function changeStatus(id, st) {
+  run('updateReservation', { key: KEY, reservation_id: id, status: st }, function (r) {
+    closeModal(); setMsg('状態を「' + st + '」に変更しました', 'ok');
+    if (!applyReservation(r.reservation)) loadBoard();
+  });
+}
+function cancelRes(id) {
+  run('cancelReservation', { key: KEY, reservation_id: id }, function (r) {
+    closeModal(); setMsg('予約をキャンセルしました', 'ok');
+    if (!applyReservation(r.reservation)) loadBoard();
+  });
+}
+function restoreRes(id) {
+  run('updateReservation', { key: KEY, reservation_id: id, status: '予約済' }, function (r) {
+    closeModal(); setMsg('予約に戻しました', 'ok');
+    if (!applyReservation(r.reservation)) loadBoard();
+  });
+}
+function openEdit(id) {
+  var r = findRes(id);
+  if (!r) { setMsg('予約が見つかりません', 'err'); return; }
+  var html = '<h2>予約を編集</h2>' +
+    '<div class="f-grid">' +
+    '<div><label class="f">種別</label><select id="e_kind"><option' + (r.kind === '通常予約' ? ' selected' : '') + '>通常予約</option><option' + (r.kind === 'ブロック' ? ' selected' : '') + '>ブロック</option></select></div>' +
+    '<div><label class="f">日付</label><input type="date" id="e_date" value="' + esc(r.date) + '"></div>' +
+    '<div><label class="f">開始</label><input type="time" id="e_start" value="' + esc(r.start_time) + '" step="900"></div>' +
+    '<div><label class="f">所要時間</label><select id="e_dur">' + durOptions((Number(r.units) || 1) * 15) + '</select></div>' +
+    '<div><label class="f">メニュー</label><select id="e_menu">' + menuOptions(r.menu || '') + '</select></div>' +
+    '<div><label class="f">初診/再診</label><select id="e_visit"><option value=""' + (!r.visit_type ? ' selected' : '') + '>—</option><option' + (r.visit_type === '初診' ? ' selected' : '') + '>初診</option><option' + (r.visit_type === '再診' ? ' selected' : '') + '>再診</option></select></div>' +
+    '<div><label class="f">飼い主名</label><input type="text" id="e_owner" value="' + esc(r.owner_name || '') + '"></div>' +
+    '<div><label class="f">ペット名</label><input type="text" id="e_pet" value="' + esc(r.pet_name || '') + '"></div>' +
+    '</div>' +
+    '<label style="font-size:13px;display:block;margin-top:8px"><input type="checkbox" id="e_nom"' + (r.nominated ? ' checked' : '') + '> 指名あり</label>' +
+    '<label class="f" style="margin-top:10px">担当獣医師（複数選択可）</label>' + vetChecksHtml(r.vet_ids || []) +
+    '<label class="f" style="margin-top:10px">症状</label><textarea id="e_symptom">' + esc(r.symptom || '') + '</textarea>' +
+    '<label class="f">院内メモ</label><textarea id="e_memo">' + esc(r.memo || '') + '</textarea>' +
+    '<div class="btnrow"><button class="btn" onclick="submitEdit(\'' + esc(r.reservation_id) + '\')">保存する</button>' +
+    '<button class="btn sub" onclick="closeModal()">閉じる</button></div>';
+  openModal(html);
+}
+function submitEdit(id) {
+  var body = {
+    key: KEY, reservation_id: id,
+    kind: $('e_kind').value,
+    date: $('e_date').value,
+    start_time: $('e_start').value,
+    units: Number($('e_dur').value) / 15, // 単位規約：APIの units は「15分単位の個数」（フォーム値は分なのでここで変換）
+    menu: $('e_menu').value,
+    visit_type: $('e_visit').value,
+    nominated: $('e_nom').checked ? 'TRUE' : '',
+    vet_id: checkedVets(),
+    owner_name: $('e_owner').value.trim(),
+    pet_name: $('e_pet').value.trim(),
+    symptom: $('e_symptom').value.trim(),
+    memo: $('e_memo').value.trim()
+  };
+  run('updateReservation', body, function (r) {
+    closeModal(); setMsg('予約を更新しました', 'ok');
+    if (body.date !== curDate) { curDate = body.date; scrolledToNow = false; loadBoard(); }
+    else if (!applyReservation(r.reservation)) loadBoard();
+  });
+}
+
+/* ---------- 予約検索 ---------- */
+var searchTimer = null;
+function bindSearch() {
+  ['q_card', 'q_owner', 'q_pet'].forEach(function (id) {
+    $(id).addEventListener('input', function () {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(doSearch, 300);
+    });
+  });
+  $('q_period').addEventListener('change', doSearch);
+  $('q_cancelled').addEventListener('change', doSearch);
+}
+function doSearch() {
+  if (!KEY || !config) return;
+  var body = {
+    key: KEY,
+    card_no: $('q_card').value.trim(),
+    owner_name: $('q_owner').value.trim(),
+    pet_name: $('q_pet').value.trim(),
+    period: $('q_period').value,
+    includeCancelled: $('q_cancelled').checked
+  };
+  run('searchReservations', body, function (r) {
+    searchCache = r.reservations || [];
+    $('q_count').textContent = '該当 ' + (r.count || 0) + ' 件' + (r.count > 200 ? '（先頭200件のみ表示）' : '');
+    var w = $('searchResults');
+    if (!searchCache.length) { w.innerHTML = '<p class="note">該当する予約はありません。</p>'; return; }
+    w.innerHTML = '';
+    searchCache.forEach(function (x) {
+      var div = document.createElement('div');
+      div.className = 'srow';
+      var vets = (x.vet_ids || []).map(function (id) { return id === 'OTHER' ? 'その他' : vetName(id); }).join('、');
+      div.innerHTML = '<span class="dt">' + jpDate(x.date) + ' ' + esc(x.start_time) + '</span>' +
+        '<span>' + esc(x.owner_name || '—') + 'さま / ' + esc(x.pet_name || '—') + '</span>' +
+        '<span>' + esc(vets) + '</span>' +
+        '<span>' + esc([x.visit_type, x.menu].filter(Boolean).join(' / ')) + '</span>' +
+        '<span class="st">' + esc(x.status) + '</span>' +
+        (x.provisional ? '<span class="badge prov">仮登録</span>' : '') +
+        '<button class="mini" style="margin-left:auto">ボードで見る</button>';
+      div.querySelector('button').addEventListener('click', function (e) {
+        e.stopPropagation();
+        curDate = x.date; scrolledToNow = false;
+        switchTab('board'); loadBoard();
+      });
+      div.addEventListener('click', function () { openDetail(x); });
+      w.appendChild(div);
+    });
+  });
+}
+
+/* ---------- 変更履歴 ---------- */
+function logRowHtml(e) {
+  return '<div class="logrow"><span class="who' + (e.who === '飼い主' ? ' owner' : '') + '">' + esc(e.who || '') +
+    '</span>' + esc(e.time) + '　<b>' + esc(e.action) + '</b>' +
+    (e.reservation_id ? '（' + esc(e.reservation_id) + '）' : '') +
+    (e.detail ? '<br>' + esc(e.detail) : '') + '</div>';
+}
+function loadLog() {
+  if (!KEY) return;
+  run('getChangeLog', { key: KEY, limit: 100 }, function (r) {
+    var w = $('logList');
+    if (!r.entries.length) { w.innerHTML = '<p class="note">履歴はまだありません。</p>'; return; }
+    w.innerHTML = r.entries.map(logRowHtml).join('');
+  });
+}
+
+/* ---------- シフト編集 ---------- */
+function loadShiftConfig() {
+  if (!KEY || !config) return;
+  run('getShiftConfig', { key: KEY }, function (r) {
+    var tl = $('templateList');
+    var byDay = {};
+    r.template.forEach(function (t) { (byDay[t.weekday] = byDay[t.weekday] || []).push(t); });
+    var html = '';
+    WD.forEach(function (d) {
+      if (!byDay[d]) return;
+      html += '<div class="grp">' + d + '曜日</div>' + byDay[d].map(function (t) {
+        return '<div>' + esc(vetName(t.vet_id)) + '：' + esc(t.shift_type) + ' ' +
+          esc(t.start_time) + '〜' + esc(t.end_time) +
+          (t.break_start ? '（休憩 ' + esc(t.break_start) + '〜' + esc(t.break_end) + '）' : '') + '</div>';
+      }).join('');
+    });
+    tl.innerHTML = html || '<p class="note">テンプレートは未登録です。</p>';
+    var ol = $('overrideList');
+    if (!r.overrides.length) { ol.innerHTML = '<p class="note">日別上書きはありません。</p>'; return; }
+    ol.innerHTML = r.overrides.map(function (o) {
+      return '<div>' + esc(o.date) + '（' + jpDate(o.date).slice(-3) + ' ' + esc(vetName(o.vet_id)) + '：' +
+        esc(o.override_type) +
+        (o.override_type !== '休み' ? ' ' + esc(o.start_time) + '〜' + esc(o.end_time) : '') + '</div>';
+    }).join('');
+  });
+}
+function saveTemplate(remove) {
+  var vetIds = [];
+  document.querySelectorAll('.t_vet_cb').forEach(function (c) { if (c.checked) vetIds.push(c.value); });
+  if (!vetIds.length) { setMsg('獣医師を1人以上選んでください', 'err'); return; }
+  var body = {
+    key: KEY, weekday: $('t_weekday').value, vet_ids: vetIds,
+    shift_type: $('t_type').value, start_time: $('t_start').value, end_time: $('t_end').value,
+    break_start: $('t_bs').value, break_end: $('t_be').value, remove: !!remove
+  };
+  run('saveShiftTemplate', body, function () {
+    setMsg(remove ? '週次シフトを削除しました' : '週次シフトを保存しました（' + vetIds.length + '名）', 'ok');
+    loadShiftConfig(); loadBoard();
+  });
+}
+function saveOverride(remove) {
+  var body = {
+    key: KEY, date: $('o_date').value, vet_id: $('o_vet').value,
+    override_type: $('o_type').value, shift_type: $('o_stype').value,
+    start_time: $('o_start').value, end_time: $('o_end').value,
+    break_start: $('o_bs').value, break_end: $('o_be').value, remove: !!remove
+  };
+  if (!body.date) { setMsg('日付を選んでください', 'err'); return; }
+  run('saveShiftOverride', body, function () {
+    setMsg(remove ? '日別上書きを削除しました' : '日別上書きを保存しました', 'ok');
+    loadShiftConfig(); loadBoard();
+  });
+}
+
+/* ---------- 設定 ---------- */
+function loadSettings() {
+  if (!KEY) return;
+  run('getSettings', { key: KEY }, function (r) {
+    $('s_max').value = String(r.owner_max_same_time);
+    $('s_current').textContent = '現在：' + r.owner_max_same_time + '件';
+  }, function () {
+    $('s_current').textContent = '現在：取得に失敗しました';
+  });
+}
+function saveSettings() {
+  var n = Number($('s_max').value);
+  $('s_msg').textContent = '';
+  run('updateSettings', { key: KEY, owner_max_same_time: n }, function (r) {
+    $('s_current').textContent = '現在：' + r.owner_max_same_time + '件';
+    $('s_msg').textContent = '保存しました';
+    setMsg('同時予約の上限を ' + r.owner_max_same_time + ' 件に変更しました', 'ok');
+  });
+}
+function loadMenus() {
+  if (!KEY) return;
+  run('getMenus', { key: KEY }, function (r) {
+    renderMenuRows(r.owner_menus, r.staff_menus);
+  }, function () {});
+}
+function renderMenuRows(ownerMenus, staffMenus) {
+  var tb = $('menuRows'); tb.innerHTML = '';
+  var names = {};
+  Object.keys(ownerMenus || {}).forEach(function (n) { names[n] = true; });
+  Object.keys(staffMenus || {}).forEach(function (n) { names[n] = true; });
+  Object.keys(names).forEach(function (n) {
+    var inO = ownerMenus && ownerMenus[n] !== undefined;
+    var inS = staffMenus && staffMenus[n] !== undefined;
+    addMenuRow(n, inO ? ownerMenus[n] : staffMenus[n], inO && inS ? 'both' : inO ? 'owner' : 'staff');
+  });
+}
+function addMenuRow(name, minutes, target) {
+  var tb = $('menuRows');
+  var tr = document.createElement('tr');
+  var durOpts = '';
+  for (var m = 15; m <= 120; m += 15) {
+    durOpts += '<option value="' + m + '"' + (m === Number(minutes || 30) ? ' selected' : '') + '>' + m + '分</option>';
+  }
+  tr.innerHTML = '<td><input type="text" class="m_name" value="' + esc(name || '') + '"></td>' +
+    '<td><select class="m_min">' + durOpts + '</select></td>' +
+    '<td><select class="m_tgt">' +
+    '<option value="both"' + (target === 'both' ? ' selected' : '') + '>両方</option>' +
+    '<option value="staff"' + (target === 'staff' ? ' selected' : '') + '>スタッフのみ</option>' +
+    '<option value="owner"' + (target === 'owner' ? ' selected' : '') + '>飼い主のみ</option>' +
+    '</select></td>' +
+    '<td><button class="mini">削除</button></td>';
+  tr.querySelector('button').addEventListener('click', function () { tr.remove(); });
+  tb.appendChild(tr);
+}
+function saveMenus() {
+  var owner = {}, staff = {};
+  var dup = false, empty = false;
+  document.querySelectorAll('#menuRows tr').forEach(function (tr) {
+    var name = tr.querySelector('.m_name').value.trim();
+    if (!name) { empty = true; return; }
+    var min = Number(tr.querySelector('.m_min').value);
+    var tgt = tr.querySelector('.m_tgt').value;
+    if ((tgt !== 'staff' && owner[name] !== undefined) || (tgt !== 'owner' && staff[name] !== undefined)) dup = true;
+    if (tgt !== 'staff') owner[name] = min;
+    if (tgt !== 'owner') staff[name] = min;
+  });
+  if (empty) { $('m_msg').textContent = 'メニュー名が空の行があります'; return; }
+  if (dup) { $('m_msg').textContent = '同じメニュー名が重複しています'; return; }
+  if (!Object.keys(owner).length || !Object.keys(staff).length) {
+    $('m_msg').textContent = '飼い主向け・スタッフ向けとも1つ以上必要です'; return;
+  }
+  $('m_msg').textContent = '';
+  run('updateMenus', { key: KEY, owner_menus: owner, staff_menus: staff }, function (r) {
+    if (config) { config.owner_menus = r.owner_menus; config.staff_menus = r.staff_menus; }
+    $('m_msg').textContent = '保存しました';
+    setMsg('予約メニューを保存しました', 'ok');
+  });
+}
+
+bindSearch();
+</script>
+</body>
+</html>
