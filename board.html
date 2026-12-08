@@ -337,7 +337,7 @@ function apiCall_(fn, args, onOk, onErr) {
     .then(function (r) { onOk(r); })
     .catch(function () { onErr(); });
 }
-var BOARD_BUILD = '2026-12-09 03:16'; // ファイルを修正したらこの日時を更新する。設定タブに画面／サーバーのビルド日時を表示する。
+var BOARD_BUILD = '2026-12-09 03:28'; // ファイルを修正したらこの日時を更新する。設定タブに画面／サーバーのビルド日時を表示する。
 var KEY = '';
 var config = null;
 var board = null;
@@ -349,17 +349,11 @@ var scrolledToNow = false;
 var DAY_START = 8 * 60, DAY_END = 24 * 60, ROW = 44, COLW = 116, TIMEW = 48;
 var WD = ['日', '月', '火', '水', '木', '金', '土'];
 var STATUSES = ['予約済', '来院済み', '診察中', '完了', 'キャンセル'];
-// 獣医師の表示順（固定）：その他・松原・佐々木・佐藤・成瀬・池田・五十嵐・明渡・蓮見・原田。
-// サーバーやシートの並び順に引きずられないよう、クライアント側で名前順に並べ替える。
-var VET_ORDER = ['松原', '佐々木', '佐藤', '成瀬', '池田', '五十嵐', '明渡', '蓮見', '原田'];
+// 獣医師の表示順は vets シートの行順そのまま（サーバーから返る config.vets の順）。
+// 並びを変えたいときはシート側の行を入れ替える。先頭は従来どおり「その他」列。
 var TAP_GAP = 14; // 予約タイルの右側に残すタップ可能な余白(px)。ここをタップすると重ね予約を作れる。
 function orderedVetIds() {
-  var vets = ((config && config.vets) || []).slice();
-  vets.sort(function (a, b) {
-    var ia = VET_ORDER.indexOf(a.vet_name); if (ia < 0) ia = 999;
-    var ib = VET_ORDER.indexOf(b.vet_name); if (ib < 0) ib = 999;
-    return ia - ib;
-  });
+  var vets = (config && config.vets) || [];
   return ['OTHER'].concat(vets.map(function (v) { return v.vet_id; }));
 }
 
