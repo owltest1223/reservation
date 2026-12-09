@@ -177,7 +177,7 @@
         <p class="hint">指名する獣医師を選んでください（出勤日は次の画面で確認できます）。</p>
         <div class="chips" id="vetChips"></div>
       </div>
-      <p class="hint hidden" id="nomNoHint">指名なしの場合、その時間に空いている獣医師を自動で割り当てます。</p>
+      <p class="hint hidden" id="nomNoHint">指名なしの場合、担当の獣医師は受付で調整します。</p>
     </section>
 
     <section class="card">
@@ -575,7 +575,7 @@ function petLabel() {
   return p ? p.pet_name + (p.species ? '（' + p.species + '）' : '') : '';
 }
 function vetLabel() {
-  if (sel.nom === false) return '指名なし（自動割当）';
+  if (sel.nom === false) return '指名なし（受付で調整）';
   var v = vets.find(function (x) { return x.vet_id === sel.vetId; });
   return v ? v.vet_name + '先生（指名）' : '';
 }
@@ -654,7 +654,7 @@ function submitGuestBooking() {
 if (token) { loadOwner(); }
 initCal();
 </script>
-<!-- ビルド 2026-12-09 03:44：修正したらこの日時と下の表示を更新する -->
-<p style="text-align:center;font-size:11px;color:#888;margin:4px 0 0">ビルド 2026-12-09 03:44</p>
+<!-- ビルド 2026-12-09 10:16：修正したらこの日時と下の表示を更新する -->
+<p style="text-align:center;font-size:11px;color:#888;margin:4px 0 0">ビルド 2026-12-09 10:16</p>
 </body>
 </html>
