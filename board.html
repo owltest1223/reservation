@@ -353,7 +353,7 @@ function apiCall_(fn, args, onOk, onErr) {
     .then(function (r) { onOk(r); })
     .catch(function () { onErr(); });
 }
-var BOARD_BUILD = '2026-12-09 03:44'; // ファイルを修正したらこの日時を更新する。設定タブに画面／サーバーのビルド日時を表示する。
+var BOARD_BUILD = '2026-12-09 10:16'; // ファイルを修正したらこの日時を更新する。設定タブに画面／サーバーのビルド日時を表示する。
 var KEY = '';
 var config = null;
 var board = null;
@@ -1035,7 +1035,8 @@ function openDetail(r) {
     '<b>院内メモ</b>：' + esc(r.memo || '—') + '<br>' +
     '<b>受付経路</b>：' + esc(r.source || '—') + '　<b>状態</b>：' + esc(r.status) +
     '</div>';
-  html += '<div class="statusrow">' + STATUSES.map(function (st) {
+  // キャンセルは下の専用ボタン（キャンセルする）からのみ行うため、状態ボタン行には出さない。
+  html += '<div class="statusrow">' + STATUSES.filter(function (st) { return st !== 'キャンセル'; }).map(function (st) {
     return '<button class="' + (r.status === st ? 'on' : '') + '" onclick="changeStatus(\'' +
       esc(r.reservation_id) + '\',\'' + st + '\')">' + st + '</button>';
   }).join('') + '</div>';
